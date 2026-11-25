@@ -47,7 +47,7 @@ export function getAppUrl() {
 
 /**
  * Origin the browser used for this request, when it is a local dev server
- * (e.g. http://localhost:3100). Null in production and for non-loopback hosts.
+ * (e.g. http://localhost:3000). Null in production and for non-loopback hosts.
  */
 function localRequestOrigin(requestHeaders: Headers) {
   if (process.env.NODE_ENV === "production") return null;
@@ -72,7 +72,7 @@ function localRequestOrigin(requestHeaders: Headers) {
  * emails once pointed at http://localhost:3000).
  *
  * Development: the origin the request actually came from, so the email link
- * returns to the same dev server and port (localhost:3000, :3100, …) even if
+ * returns to the same dev server and port it was requested from, even if
  * NEXT_PUBLIC_APP_URL names a different port. Auth cookies are then set and
  * read on one origin.
  */

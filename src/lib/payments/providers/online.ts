@@ -3,7 +3,8 @@ import type { PaymentProvider, ProviderStatus } from "../types";
 import { PaymentProviderNotReadyError } from "../errors";
 
 /**
- * Online provider adapters: Easypaisa, JazzCash and a card gateway.
+ * Online provider adapters still waiting for an integration: Easypaisa and
+ * JazzCash. (Card payments are live through Safepay: ./safepay/provider.ts.)
  *
  * These are deliberately in a "configuration required" state. Nothing here
  * talks to a real gateway yet, and nothing ever returns a successful payment.
@@ -83,13 +84,5 @@ export const jazzcashProvider = createOnlineProvider({
   displayName: "JazzCash",
   methods: ["JAZZCASH"],
   requiredEnv: ["JAZZCASH_MERCHANT_ID", "JAZZCASH_PASSWORD", "JAZZCASH_INTEGRITY_SALT", "JAZZCASH_API_BASE_URL"],
-  implemented: false
-});
-
-export const cardGatewayProvider = createOnlineProvider({
-  id: "card",
-  displayName: "Debit / Credit Card",
-  methods: ["CARD"],
-  requiredEnv: ["CARD_GATEWAY_MERCHANT_ID", "CARD_GATEWAY_API_KEY", "CARD_GATEWAY_WEBHOOK_SECRET", "CARD_GATEWAY_API_BASE_URL"],
   implemented: false
 });

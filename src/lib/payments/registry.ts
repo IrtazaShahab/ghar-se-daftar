@@ -1,14 +1,16 @@
 import type { PaymentMethod } from "@prisma/client";
 import type { PaymentProvider } from "./types";
 import { cashOnDeliveryProvider, manualProvider } from "./providers/offline";
-import { cardGatewayProvider, easypaisaProvider, jazzcashProvider } from "./providers/online";
+import { easypaisaProvider, jazzcashProvider } from "./providers/online";
+import { safepayProvider } from "./providers/safepay/provider";
 
 const PROVIDERS: readonly PaymentProvider[] = [
   cashOnDeliveryProvider,
   manualProvider,
   easypaisaProvider,
   jazzcashProvider,
-  cardGatewayProvider
+  // Card payments (Safepay Hosted Checkout).
+  safepayProvider
 ];
 
 export function getProviderForMethod(method: PaymentMethod): PaymentProvider {

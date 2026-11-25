@@ -1,64 +1,96 @@
-import { Prisma, type PaymentStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { PaymentProvider, VerifiedPayment } from "./types";
 import { WebhookVerificationError } from "./errors";
-import { notifyVerifiedPayment } from "@/lib/notifications/orders";
+import { decideSettlement } from "./settlement";
+import { notifyRefundRequired, notifyVerifiedPayment } from "@/lib/notifications/orders";
 
 /**
  * Applies a provider-verified result to a payment. This is the only code path
  * that marks an online payment PAID, and it is idempotent: re-applying the same
- * result (duplicate webhook, return URL after webhook) changes nothing.
+ * result (duplicate webhook, return URL after webhook) changes nothing. The
+ * rules themselves live in settlement.ts.
  */
 export async function applyVerifiedPayment(paymentId: string, verified: VerifiedPayment) {
-  const updated = await applyVerifiedPaymentToDatabase(paymentId, verified);
-  // Emails run only after the database commit and never throw.
-  if (updated.status === "PAID" && updated.orderId) await notifyVerifiedPayment(updated.orderId);
+  const { payment: updated, refundRequired } = await applyVerifiedPaymentToDatabase(paymentId, verified);
+  // Emails run only after the database commit and never throw. A payment for a
+  // cancelled order alerts admins instead of thanking the customer.
+  if (updated.orderId) {
+    if (refundRequired) await notifyRefundRequired(updated.orderId, updated.id);
+    else if (updated.status === "PAID") await notifyVerifiedPayment(updated.orderId);
+  }
   return updated;
+}
+
+/** A payment's metadata as a plain object (it is always written as one). */
+export function metadataObject(value: Prisma.JsonValue | null): Prisma.JsonObject {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
 async function applyVerifiedPaymentToDatabase(paymentId: string, verified: VerifiedPayment) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({
       where: { id: paymentId },
-      include: { order: { select: { id: true, status: true, totalAmount: true } } }
+      include: { order: { select: { id: true, status: true } } }
     });
     if (!payment) throw new Error(`Payment ${paymentId} not found`);
 
-    // Never downgrade a settled payment, and never treat a mismatched amount as paid.
-    if (payment.status === "PAID" || payment.status === "REFUNDED") return payment;
-
-    let status: PaymentStatus = verified.status === "paid" ? "PAID" : verified.status === "failed" ? "FAILED" : "PROCESSING";
-    let failureReason: string | null = null;
-    if (status === "PAID" && (verified.amount !== payment.amount || verified.currency !== payment.currency)) {
-      status = "FAILED";
-      failureReason = `Amount mismatch: expected ${payment.currency} ${payment.amount}, provider reported ${verified.currency} ${verified.amount}`;
+    // A result for an earlier attempt (the customer has since started a new one)
+    // must not overwrite the current attempt.
+    if (verified.providerReference && payment.providerReference && verified.providerReference !== payment.providerReference) {
+      return { payment, refundRequired: false };
     }
 
-    const updated = await tx.payment.update({
-      where: { id: payment.id },
+    const settlement = decideSettlement(
+      { paymentStatus: payment.status, amount: payment.amount, currency: payment.currency, orderStatus: payment.order?.status ?? null },
+      verified
+    );
+    if (settlement.kind === "unchanged") return { payment, refundRequired: settlement.refundRequired };
+
+    // Compare-and-set on the status we just read: when the webhook and the return
+    // URL verify at the same moment, only one of them applies the result.
+    // Compare-and-set also on the reference, so a new attempt started meanwhile is left alone.
+    const claimed = await tx.payment.updateMany({
+      where: { id: payment.id, status: payment.status, providerReference: payment.providerReference },
       data: {
-        status,
-        failureReason,
+        status: settlement.status,
+        failureReason: settlement.failureReason,
         providerTransactionId: verified.providerTransactionId ?? payment.providerTransactionId,
         providerReference: verified.providerReference ?? payment.providerReference,
-        paidAt: status === "PAID" ? new Date() : null,
-        metadata: { lastVerification: verified.raw as Prisma.InputJsonValue }
+        paidAt: settlement.status === "PAID" ? new Date() : null,
+        // Merged so earlier notes (refund flag, previous attempts) survive re-checks.
+        metadata: {
+          ...metadataObject(payment.metadata),
+          lastVerification: verified.raw as Prisma.InputJsonValue,
+          ...(settlement.refundRequired ? { refundRequired: true } : {})
+        }
       }
     });
+    if (claimed.count !== 1) {
+      const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      return { payment: current, refundRequired: false };
+    }
 
     if (payment.order) {
-      await tx.order.update({ where: { id: payment.order.id }, data: { paymentStatus: status } });
+      // Cancelled orders keep PAID here so the refund stays visible in /admin/payments.
+      await tx.order.update({ where: { id: payment.order.id }, data: { paymentStatus: settlement.status } });
 
-      // A verified online payment confirms a pending order automatically.
-      if (status === "PAID" && payment.order.status === "PENDING") {
-        await tx.order.update({ where: { id: payment.order.id }, data: { status: "CONFIRMED", confirmedAt: new Date() } });
-        await tx.orderStatusHistory.create({
-          data: { orderId: payment.order.id, fromStatus: "PENDING", toStatus: "CONFIRMED", note: `Payment verified by ${payment.provider}` }
+      // A verified online payment confirms a pending order automatically (once).
+      if (settlement.confirmOrder) {
+        const confirmed = await tx.order.updateMany({
+          where: { id: payment.order.id, status: "PENDING" },
+          data: { status: "CONFIRMED", confirmedAt: new Date() }
         });
+        if (confirmed.count === 1) {
+          await tx.orderStatusHistory.create({
+            data: { orderId: payment.order.id, fromStatus: "PENDING", toStatus: "CONFIRMED", note: `Payment verified by ${payment.provider}` }
+          });
+        }
       }
     }
 
-    return updated;
+    const updated = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    return { payment: updated, refundRequired: settlement.refundRequired };
   });
 }
 

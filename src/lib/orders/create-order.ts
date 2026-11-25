@@ -5,6 +5,7 @@ import type { CurrentUser } from "@/lib/auth/guards";
 import type { PlaceOrderInput } from "@/lib/validations/checkout";
 import { getProviderForMethod } from "@/lib/payments/registry";
 import { isMethodAllowed } from "@/lib/payments/policy";
+import { paymentCallbackUrls } from "@/lib/payments/return-params";
 import { notifyOrderPlaced } from "@/lib/notifications/orders";
 import { priceCart } from "./cart";
 import { getDeliveryOptions, isSlotAvailable } from "./service-windows";
@@ -203,15 +204,13 @@ export async function createOrder(user: CurrentUser, input: PlaceOrderInput): Pr
   // and unpaid until the provider's verified webhook/response says otherwise.
   const paymentId = order.payments[0].id;
   try {
-    const appUrl = getAppUrl();
     const init = await provider.initializePayment({
       paymentId,
       orderNumber: order.orderNumber,
       amount: totals.total,
       currency: "PKR",
       customer: { name: input.fullName, email, phone: input.phone },
-      returnUrl: `${appUrl}/api/payments/return/${provider.id}?payment=${paymentId}`,
-      webhookUrl: `${appUrl}/api/webhooks/payments/${provider.id}`
+      ...paymentCallbackUrls(getAppUrl(), provider.id, paymentId)
     });
 
     if (init.kind === "redirect") {

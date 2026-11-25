@@ -2,7 +2,7 @@ import { runAfter } from "@/lib/run-after";
 import type { OrderStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { Actor } from "@/lib/auth/guards";
-import { requiresPrepayment } from "@/lib/payments/policy";
+import { requiresVerifiedPaymentToConfirm } from "@/lib/payments/policy";
 import { getProviderById } from "@/lib/payments/registry";
 import { notifyChefAssigned, notifyOrderStatusChanged, notifyPaymentReceived } from "@/lib/notifications/orders";
 import { ORDER_STATUS_LABELS, canRoleTransition, isTerminalStatus } from "./status";
@@ -101,7 +101,11 @@ export async function transitionOrder(input: TransitionInput): Promise<Operation
     if (to === "DELIVERED" && delivery.status !== "PICKED_UP") return { ok: false, error: "Pick up the order before marking it delivered." };
   }
 
-  if (to === "CONFIRMED" && requiresPrepayment({ orderType: order.orderType, total: order.totalAmount }) && order.paymentStatus !== "PAID") {
+  if (
+    to === "CONFIRMED" &&
+    requiresVerifiedPaymentToConfirm({ orderType: order.orderType, total: order.totalAmount, paymentMethod: order.paymentMethod }) &&
+    order.paymentStatus !== "PAID"
+  ) {
     return { ok: false, error: "This order needs a verified payment before it can be confirmed." };
   }
 

@@ -3,7 +3,7 @@
 # in the dashboard: Authentication > Email Templates and URL Configuration.
 [auth]
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/auth/callback**", "http://localhost:3100/auth/callback**"]
+additional_redirect_urls = ["http://localhost:3000/auth/callback**"]
 
 [auth.email.template.confirmation]
 subject = "Confirm your Ghar Se Daftar email"

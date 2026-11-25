@@ -127,6 +127,30 @@ export function paymentReceivedEmail(order: OrderWithDetails, trackUrl: string):
   };
 }
 
+/** An online payment was captured after the order was cancelled; an admin refunds it in the provider's dashboard. */
+export function adminRefundRequiredEmail(order: OrderWithDetails, adminUrl: string): RenderedEmail {
+  const message = `A ${PAYMENT_METHOD_LABELS[order.paymentMethod]} payment of ${formatRs(order.totalAmount)} was completed after order ${order.orderNumber} was cancelled. Refund it from the payment provider's dashboard, then note the refund on the order.`;
+  return {
+    subject: `Refund Required – ${order.orderNumber} | Ghar Se Daftar`,
+    html: renderEmailLayout({
+      title: `Refund Required – ${order.orderNumber}`,
+      preheader: `Payment received for cancelled order ${order.orderNumber}.`,
+      heading: `Refund required for ${order.orderNumber}`,
+      bodyHtml:
+        emailParagraph(escapeHtml(message)) +
+        emailRows([
+          { label: "Order", value: escapeHtml(order.orderNumber), strong: true },
+          { label: "Customer", value: escapeHtml(order.customerName) },
+          { label: "Phone", value: escapeHtml(order.customerPhone) },
+          { label: "Amount", value: escapeHtml(formatRs(order.totalAmount)), strong: true }
+        ]),
+      cta: { label: "Open Order in Admin", href: adminUrl },
+      footnote: "This payment was verified with the provider, so the money has been captured."
+    }),
+    text: [message, `Customer: ${order.customerName} (${order.customerPhone})`, "", adminUrl].join("\n")
+  };
+}
+
 export function adminNewOrderEmail(order: OrderWithDetails, adminUrl: string): RenderedEmail {
   const address = `${order.deliveryAddress}, ${order.deliveryArea}, ${order.deliveryCity}`;
   return {

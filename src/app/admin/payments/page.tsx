@@ -3,7 +3,7 @@ import type { PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 import { AlertTriangle, CheckCircle2, Settings2 } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminPage } from "@/lib/auth/guards";
-import { adminRecordPayment } from "@/app/actions/admin";
+import { adminRecheckPayment, adminReconcilePayments, adminRecordPayment } from "@/app/actions/admin";
 import { ActionButton } from "@/components/admin/action-controls";
 import { EmptyRow, Field, PageHeader, Pagination, TableShell, Td, Th, fieldClass } from "@/components/admin/ui";
 import { Panel, PanelTitle } from "@/components/orders/order-details";
@@ -17,6 +17,8 @@ const PAGE_SIZE = 30;
 const STATUSES = Object.keys(PAYMENT_STATUS_LABELS) as PaymentStatus[];
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
 const ONLINE: PaymentMethod[] = ["EASYPAISA", "JAZZCASH", "CARD"];
+/** Online payments an admin may re-check with the provider (anything not settled). */
+const RECHECKABLE: PaymentStatus[] = ["PENDING", "PROCESSING", "FAILED", "CANCELLED"];
 
 type Search = { status?: string; method?: string; kind?: string; page?: string };
 
@@ -66,16 +68,25 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {providerStatus.state === "ready"
-                    ? "Live"
+                    ? `Live${providerStatus.note ? `. ${providerStatus.note}` : ""}`
                     : providerStatus.state === "configuration_required"
-                      ? `Configuration required: ${providerStatus.missingEnv.join(", ")}`
+                      ? `Configuration required${providerStatus.missingEnv.length > 0 ? `: ${providerStatus.missingEnv.join(", ")}` : ""}. ${providerStatus.note}`
                       : providerStatus.note}
                 </p>
               </li>
             );
           })}
         </ul>
-        <p className="mt-3 text-xs text-muted">Until a provider is live, customers see it as “Coming soon” and Cash on Delivery handles orders.</p>
+        <p className="mt-3 text-xs text-muted">
+          Until a provider is live, customers see it as “Coming soon” and Cash on Delivery handles orders. Online-paid orders can be confirmed only once
+          the provider has verified the payment. Card payments still waiting are re-checked with the provider automatically (return page, webhook,
+          the customer&rsquo;s order page and the scheduled check); use the button to check them all now.
+        </p>
+        <div className="mt-4">
+          <ActionButton action={adminReconcilePayments} variant="secondary" pendingLabel="Checking with providers…" refresh>
+            Recheck all unsettled online payments
+          </ActionButton>
+        </div>
       </Panel>
 
       <form method="get" className="glass-card flex flex-wrap items-end gap-4 rounded-[22px] p-5">
@@ -128,6 +139,10 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                 <Td className="text-xs text-muted">
                   {payment.providerTransactionId ?? payment.providerReference ?? "—"}
                   {payment.paidAt ? <p>Paid {formatDateTime(payment.paidAt)}</p> : null}
+                  {payment.status === "FAILED" && payment.failureReason ? <p className="text-danger">{payment.failureReason}</p> : null}
+                  {payment.status === "PAID" && payment.order?.status === "CANCELLED" && !offline ? (
+                    <p className="font-bold text-danger">Refund required: order cancelled</p>
+                  ) : null}
                 </Td>
                 <Td className="text-xs">{formatDateTime(payment.createdAt)}</Td>
                 <Td>
@@ -138,6 +153,11 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                       confirmMessage={`Record ${formatRs(payment.amount)} (${PAYMENT_METHOD_LABELS[payment.method]}) as received?`}
                     >
                       Record received
+                    </ActionButton>
+                  ) : null}
+                  {!offline && payment.providerReference && RECHECKABLE.includes(payment.status) ? (
+                    <ActionButton action={adminRecheckPayment.bind(null, payment.id)} variant="secondary" pendingLabel="Checking…" refresh>
+                      Recheck with {getProviderById(payment.provider)?.displayName ?? "provider"}
                     </ActionButton>
                   ) : null}
                 </Td>

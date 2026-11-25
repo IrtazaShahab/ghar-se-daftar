@@ -50,7 +50,7 @@ missing, the green logo tile and brand text still render.
 `&token_hash={{ .TokenHash }}&type=recovery` (or `type=email` for signup). This
 makes the email environment-aware: a reset requested from localhost opens
 localhost, and one requested in production opens production. In development the
-link uses the origin you are actually browsing (e.g. `http://localhost:3100`),
+link uses the origin you are actually browsing (e.g. `http://localhost:3000`),
 even if `NEXT_PUBLIC_APP_URL` names another port; production always uses
 `NEXT_PUBLIC_APP_URL`/the Vercel URL. After a successful reset the server signs
 the recovery session out and redirects to `/login?reset=success`.
@@ -82,7 +82,7 @@ token from the address bar.
    - Site URL: `https://ghar-se-daftar.vercel.app` (never localhost)
    - Redirect URLs:
      - `https://ghar-se-daftar.vercel.app/auth/callback**`
-     - `http://localhost:3100/auth/callback**`
+     - `http://localhost:3000/auth/callback**`
 2. **Authentication → Emails → Templates**: for each template in the table,
    set the subject and paste the full contents of the file into the message
    body (source view).
@@ -130,8 +130,8 @@ Links are single-use and expire, so request a fresh email for every test.
   log in with it. The "password changed" notice should arrive if it is enabled.
   Reusing the link shows the invalid-link state.
 - **Locally**: run with `.env.local` as above. The email's link should start with
-  `http://localhost:3100/auth/callback`. If it starts with the production URL
-  instead, `http://localhost:3100/auth/callback**` is missing from the
+  `http://localhost:3000/auth/callback`. If it starts with the production URL
+  instead, `http://localhost:3000/auth/callback**` is missing from the
   Redirect URLs.
 - **Production**: repeat on `https://ghar-se-daftar.vercel.app`. The link should
   start with the production origin.
