@@ -1,14 +1,40 @@
-import { Card, SectionHeader } from "@/components/ui/card";
+import Image from "next/image";
+import Link from "next/link";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, SectionHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { formatCurrencyPKR, whatsappUrl, cn } from "@/lib/utils";
-import { plans, weeklyMenu } from "@/data/menu";
-import { foodImages } from "@/data/food-images";
-import { Award, Building2, CheckCircle2, ChefHat, HeartHandshake, MapPin, MessageCircle, PackageCheck, ShieldCheck, Sparkles, Star, Utensils } from "lucide-react";
-import { MenuDayTabs } from "@/components/marketing/menu-day-tabs";
+import { plans } from "@/data/menu";
+import { foodImages, sectionImages } from "@/data/food-images";
+import {
+  ArrowRight,
+  Award,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  Flame,
+  HeartHandshake,
+  Mail,
+  MapPin,
+  MessageCircle,
+  PackageCheck,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Users,
+  Utensils
+} from "lucide-react";
+import { WeeklyMenu } from "@/components/marketing/weekly-menu";
 import { FoodImage } from "@/components/ui/food-image";
 import { FAQAccordion } from "@/components/marketing/faq-accordion";
-import Link from "next/link";
+import { CorporateRequestDialog } from "@/components/marketing/corporate-request-dialog";
+import { Reveal } from "@/components/motion/reveal";
+import { CountUp } from "@/components/motion/count-up";
 import { generateSubscriptionInquiryMessage } from "@/lib/order";
 
 const reasons = [
@@ -31,7 +57,7 @@ export function WhyChooseSection() {
         />
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {reasons.map(({ title, text, icon: Icon }) => (
-            <Card key={title}>
+            <Card key={title} className="spotlight">
               <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon className="size-6" /></div>
               <h3 className="text-xl font-extrabold tracking-[-0.02em]">{title}</h3>
               <p className="mt-3 leading-7 text-muted">{text}</p>
@@ -50,7 +76,7 @@ export function HowItWorksSection() {
         <SectionHeader eyebrow="How it works" title="From menu selection to lunch desk in four simple steps." />
         <div className="grid gap-5 md:grid-cols-4">
           {steps.map((step, index) => (
-            <Card key={step} className="relative">
+            <Card key={step} className="spotlight relative">
               <div className="mb-8 text-5xl font-extrabold tracking-[-0.04em] text-accent">0{index + 1}</div>
               <h3 className="text-xl font-extrabold tracking-[-0.02em]">{step}</h3>
             </Card>
@@ -61,36 +87,96 @@ export function HowItWorksSection() {
   );
 }
 
+const storyStats = [
+  {
+    value: 64,
+    suffix: "+",
+    label: "verified home chefs in onboarding pipeline",
+    icon: ChefHat,
+    background: "linear-gradient(150deg, #2d6843 0%, #214f32 48%, #163a24 100%)",
+    glow: "rgba(217, 168, 95, 0.32)",
+    badge: "bg-white/12 text-accent ring-white/20"
+  },
+  {
+    value: 28,
+    suffix: "",
+    label: "corporate offices ready for team lunch plans",
+    icon: Building2,
+    background: "linear-gradient(150deg, #c08a4c 0%, #966331 50%, #6c431d 100%)",
+    glow: "rgba(255, 236, 200, 0.34)",
+    badge: "bg-white/15 text-white ring-white/25"
+  }
+];
+
+const storyPoints = [
+  { label: "Cooked fresh each morning", icon: Flame },
+  { label: "Hygiene-checked kitchens", icon: ShieldCheck },
+  { label: "Packed for the office", icon: PackageCheck }
+];
+
+/**
+ * "Ammi's Kitchen to Office". A 2-column grid with items-stretch: the text
+ * card and the right column (image + stats) share top and bottom edges.
+ * Mobile order: text, image, stats.
+ */
 export function StorySection() {
   return (
     <section className="py-16 md:py-24">
-      <div className="container-gsd grid items-center gap-8 lg:grid-cols-2">
-        <div className="glass-card rounded-[36px] p-8 md:p-12">
-          <Badge>Ammi’s Kitchen to Office</Badge>
-          <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">
-            Bringing the care of home kitchens into busy office days.
-          </h2>
-          <p className="mt-6 text-lg leading-8 text-muted">
-            Across Pakistan, many homes prepare food with care, skill, and love every day. Ghar Se Daftar connects trusted home chefs, especially household women, with office professionals who want fresh, simple, and comforting meals during work.
-          </p>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="relative min-h-80 overflow-hidden rounded-[32px] bg-card sm:col-span-2">
-            <FoodImage
-              src={foodImages.homeKitchenSpread}
-              alt="A home kitchen spread with Pakistani curries, rice, and roti"
-              sizes="(max-width: 1024px) 100vw, 50vw"
-            />
+      <div className="container-gsd grid items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
+        <Reveal className="h-full">
+          <div className="glass-card relative flex h-full flex-col overflow-hidden rounded-[36px] p-7 sm:p-8 md:p-12">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[radial-gradient(circle,rgba(217,168,95,0.22),transparent_70%)]" />
+            <div className="relative flex flex-1 flex-col justify-center">
+              <Badge className="w-fit">Ammi’s Kitchen to Office</Badge>
+              <h2 className="mt-5 text-balance text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">
+                Bringing the care of home kitchens into busy office days.
+              </h2>
+              <p className="mt-6 text-lg leading-8 text-muted">
+                Across Pakistan, many homes prepare food with care, skill, and love every day. Ghar Se Daftar connects trusted home chefs, especially household women, with office professionals who want fresh, simple, and comforting meals during work.
+              </p>
+            </div>
+            <ul className="relative mt-8 grid gap-3 border-t border-border pt-6 sm:grid-cols-3">
+              {storyPoints.map(({ label, icon: Icon }) => (
+                <li key={label} className="flex items-center gap-2.5 text-sm font-bold text-primary/85">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="rounded-[32px] bg-primary p-8 text-white">
-            <ChefHat className="mb-8 size-10" />
-            <div className="text-4xl font-extrabold tracking-[-0.03em]">64+</div>
-            <p className="mt-2 text-white/75">verified home chefs in onboarding pipeline</p>
-          </div>
-          <div className="rounded-[32px] bg-secondary p-8 text-white sm:mt-16">
-            <Building2 className="mb-8 size-10" />
-            <div className="text-4xl font-extrabold tracking-[-0.03em]">28</div>
-            <p className="mt-2 text-white/75">corporate offices ready for team lunch plans</p>
+        </Reveal>
+
+        <div className="flex flex-col gap-4 sm:gap-5">
+          <Reveal delay={100} className="flex-1">
+            <div className="relative aspect-[16/10] h-full min-h-56 w-full overflow-hidden rounded-[32px] bg-card shadow-xl shadow-primary/10">
+              <FoodImage
+                src={foodImages.storyKitchen}
+                alt="A homemade Pakistani spread of pulao, chicken karahi, keema, seekh kebabs, raita and salad on a carved wooden table"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-primary/35 via-transparent to-transparent" />
+            </div>
+          </Reveal>
+
+          <div className="grid grid-cols-2 gap-4 sm:gap-5">
+            {storyStats.map(({ value, suffix, label, icon: Icon, background, glow, badge }, index) => (
+              <Reveal key={label} delay={180 + index * 100} className="h-full">
+                <Card
+                  variant="plain"
+                  className="spotlight spotlight-dark hover-lift relative flex h-full flex-col overflow-hidden rounded-[28px] border border-white/10 p-5 text-white shadow-xl shadow-primary/15 hover:shadow-2xl sm:p-7"
+                  style={{ background }}
+                >
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full" style={{ background: `radial-gradient(circle, ${glow}, transparent 70%)` }} />
+                  <span className={cn("relative grid size-11 place-items-center rounded-full ring-1 sm:size-12", badge)}>
+                    <Icon className="size-5 sm:size-6" aria-hidden="true" />
+                  </span>
+                  <CountUp value={value} suffix={suffix} className="relative mt-5 block text-4xl font-extrabold tracking-[-0.03em] sm:mt-7 md:text-5xl" />
+                  <p className="relative mt-2 text-sm leading-6 text-white/80">{label}</p>
+                </Card>
+              </Reveal>
+            ))}
           </div>
         </div>
       </div>
@@ -107,9 +193,20 @@ export function WeeklyMenuSection() {
           title="Two curated choices every day. Simple for customers, manageable for kitchens."
           description="Customers choose from two meals daily. Saturday is an optional add-on for teams that work weekends."
         />
-        <MenuDayTabs />
+        <WeeklyMenu />
       </div>
     </section>
+  );
+}
+
+/** Decorative section photo with a slow zoom, kept under a brand overlay. */
+function SectionBackdrop({ src, overlay, pattern = true }: { src: string; overlay: string; pattern?: boolean }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <Image src={src} alt="" fill sizes="(max-width: 1180px) 100vw, 1180px" className="bg-slow-zoom object-cover" />
+      <div className="absolute inset-0" style={{ background: overlay }} />
+      {pattern ? <div className="pattern-jaali absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_right,#000_10%,transparent_70%)]" /> : null}
+    </div>
   );
 }
 
@@ -117,18 +214,27 @@ export function MealDetailsSection() {
   const details = ["Main dish", "Roti or rice", "Salad", "Raita/chutney when applicable", "Hygienic packaging", "Office delivery slot"];
   return (
     <section className="py-16 md:py-24">
-      <div className="container-gsd rounded-[36px] bg-primary p-8 text-white shadow-2xl shadow-primary/15 md:p-14">
-        <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
-          <div>
-            <Badge className="border-white/20 bg-white/10 text-white">Meal details</Badge>
-            <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">Every lunch is planned for a balanced office day.</h2>
+      <div className="container-gsd relative isolate overflow-hidden rounded-[36px] text-white shadow-2xl shadow-primary/20">
+        <SectionBackdrop
+          src={sectionImages.spiceTexture}
+          overlay="linear-gradient(115deg, rgba(19,50,31,0.95) 0%, rgba(27,70,44,0.86) 45%, rgba(22,58,36,0.7) 100%)"
+        />
+        <div className="grid gap-10 p-7 sm:p-8 md:p-14 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <Reveal>
+            <Badge variant="glass">Meal details</Badge>
+            <h2 className="mt-5 text-balance text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">Every lunch is planned for a balanced office day.</h2>
             <p className="mt-5 leading-8 text-white/75">Meals are homemade and may vary slightly based on seasonal ingredients and kitchen availability.</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {details.map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-2xl bg-white/10 p-4 text-sm font-semibold">
-                <CheckCircle2 className="size-5" /> {item}
-              </div>
+          </Reveal>
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+            {details.map((item, index) => (
+              <Reveal key={item} delay={index * 80} className="h-full">
+                <div className="spotlight spotlight-dark hover-lift flex h-full items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 text-sm font-semibold shadow-lg shadow-black/5 backdrop-blur-md hover:border-white/25 hover:bg-white/15">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/20 text-accent">
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                  </span>
+                  {item}
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -142,71 +248,125 @@ export function PlansSection() {
     <section id="plans" className="py-16 md:py-24">
       <div className="container-gsd">
         <SectionHeader eyebrow="Subscription plans" title="Start small, then make homemade lunch your daily office routine." />
-        <div className="grid gap-5 lg:grid-cols-3">
-          {plans.map((plan) => (
-            <Card
-              key={plan.name}
-              className={cn(
-                "relative flex min-h-[520px] flex-col overflow-hidden p-7 md:p-8",
-                plan.highlighted
-                  ? "scale-[1.02] border-0 text-white shadow-2xl shadow-primary/20"
-                  : "border border-border"
-              )}
-              style={plan.highlighted ? { background: "linear-gradient(145deg, #355e3b 0%, #294a31 52%, #8b5a2b 130%)" } : undefined}
-            >
-              {plan.highlighted ? (
-                <>
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(circle_at_25%_20%,rgba(212,163,115,0.42),transparent_32rem)]" />
-                  <div className="relative mb-6 flex items-center justify-between gap-3">
-                    <Badge className="border-white/20 bg-white/10 text-white shadow-sm">Most popular</Badge>
-                    <span className="grid size-11 place-items-center rounded-full bg-white/10 text-accent ring-1 ring-white/15">
-                      <Sparkles className="size-5" />
+        <div className="mx-auto grid max-w-2xl items-stretch gap-5 lg:max-w-none lg:grid-cols-3 lg:gap-6">
+          {plans.map((plan, index) => {
+            const featured = Boolean(plan.highlighted);
+            return (
+              <Reveal key={plan.name} delay={index * 110} className="h-full">
+                <Card
+                  variant="plain"
+                  className={cn(
+                    "spotlight hover-lift relative flex h-full flex-col overflow-hidden rounded-[30px] p-7 md:p-8",
+                    featured
+                      ? "spotlight-dark text-white shadow-2xl shadow-primary/30 ring-1 ring-accent/45 hover:shadow-[0_30px_70px_-20px_rgba(22,58,36,0.6)]"
+                      : "glass-card hover:border-primary/20 hover:shadow-[0_24px_56px_rgba(28,45,32,0.12)]"
+                  )}
+                  style={featured ? { background: "linear-gradient(160deg, #26593b 0%, #1c4a2f 46%, #12301f 100%)" } : undefined}
+                >
+                  {featured ? (
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                      <div className="pattern-jaali absolute inset-0 [mask-image:linear-gradient(180deg,#000,transparent_75%)]" />
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(217,168,95,0.32),transparent_55%)]" />
+                      <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent to-transparent" />
+                    </div>
+                  ) : null}
+
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className={cn("grid size-11 place-items-center rounded-full", featured ? "bg-white/10 text-accent ring-1 ring-white/15" : "bg-primary/10 text-primary")}>
+                      {featured ? <Sparkles className="size-5" aria-hidden="true" /> : <Utensils className="size-5" aria-hidden="true" />}
                     </span>
+                    {featured ? (
+                      <Badge variant="gold">
+                        <Star className="size-3.5 fill-current" aria-hidden="true" /> Most popular
+                      </Badge>
+                    ) : null}
                   </div>
-                </>
-              ) : (
-                <span className="mb-6 grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
-                  <Utensils className="size-5" />
-                </span>
-              )}
-              <h3 className={cn("relative text-2xl font-extrabold tracking-[-0.03em] md:text-3xl", plan.highlighted ? "text-white" : "text-foreground")}>{plan.name}</h3>
-              <div className="relative mt-5 flex items-end gap-2">
-                <span className={cn("text-4xl font-extrabold tracking-[-0.04em] md:text-5xl", plan.highlighted ? "text-white" : "text-foreground")}>
-                  {formatCurrencyPKR(plan.price).replace("PKR", "Rs.")}
-                </span>
-              </div>
-              <p className={plan.highlighted ? "relative mt-2 font-medium text-white/75" : "mt-2 font-medium text-muted"}>{plan.cadence}</p>
-              <p className={plan.highlighted ? "relative mt-5 leading-7 text-white/80" : "mt-5 leading-7 text-muted"}>{plan.description}</p>
-              <div className={cn("relative mt-7 space-y-3 rounded-[22px] p-4", plan.highlighted ? "bg-white/10 ring-1 ring-white/15" : "bg-white/45")}>
-                {plan.features.map((feature) => (
-                  <div key={feature} className={cn("flex items-center gap-3 text-sm font-semibold", plan.highlighted ? "text-white/90" : "text-foreground")}>
-                    <CheckCircle2 className={cn("size-4", plan.highlighted ? "text-white" : "text-primary")} /> {feature}
-                  </div>
-                ))}
-              </div>
-              <ButtonLink href="/subscribe" variant={plan.highlighted ? "accent" : "primary"} className="relative mt-auto w-full shadow-lg shadow-black/10">Choose Plan</ButtonLink>
-            </Card>
-          ))}
+
+                  <CardHeader className="relative mt-6 gap-0">
+                    <CardTitle className={cn("text-2xl tracking-[-0.03em] md:text-3xl", featured ? "text-white" : "text-foreground")}>{plan.name}</CardTitle>
+                    <div className="mt-5 flex items-end gap-2">
+                      <span className={cn("text-4xl font-extrabold tracking-[-0.04em] md:text-5xl", featured ? "text-white" : "text-foreground")}>
+                        {formatCurrencyPKR(plan.price).replace("PKR", "Rs.")}
+                      </span>
+                    </div>
+                    <p className={cn("mt-2 font-medium", featured ? "text-accent" : "text-muted")}>{plan.cadence}</p>
+                    <CardDescription className={cn("mt-5 text-base leading-7", featured ? "text-white/80" : "text-muted")}>{plan.description}</CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="relative mt-7">
+                    <ul className={cn("space-y-3 rounded-[22px] p-5", featured ? "bg-white/10 ring-1 ring-white/15 backdrop-blur-sm" : "border border-border/70 bg-white/55")}>
+                      {plan.features.map((feature) => (
+                        <li key={feature} className={cn("flex items-center gap-3 text-sm font-semibold", featured ? "text-white/90" : "text-foreground")}>
+                          <CheckCircle2 className={cn("size-4 shrink-0", featured ? "text-accent" : "text-primary")} aria-hidden="true" /> {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+
+                  {/* mt-auto pins every button to the same baseline; pt-8 keeps clear space above it. */}
+                  <CardFooter className="relative mt-auto pt-8">
+                    <ButtonLink href="/subscribe" variant={featured ? "accent" : "primary"} className="group/cta w-full">
+                      Choose Plan
+                      <ArrowRight className="transition-transform duration-200 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                    </ButtonLink>
+                  </CardFooter>
+                </Card>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
 
+const corporatePills = [
+  { label: "10–25 employees", icon: Users },
+  { label: "25–50 employees", icon: Users },
+  { label: "50+ employees", icon: Building2 },
+  { label: "Monthly invoices", icon: ReceiptText }
+];
+
 export function CorporateSection() {
   return (
     <section id="corporate" className="py-16 md:py-24">
-      <div className="container-gsd grid items-center gap-8 rounded-[36px] bg-secondary p-8 text-white shadow-2xl shadow-secondary/10 md:p-14 lg:grid-cols-2">
-        <div>
-          <Badge className="border-white/20 bg-white/10 text-white">Corporate packages</Badge>
-          <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">Lunch plans for teams, offices, call centers, and banks.</h2>
-          <p className="mt-5 leading-8 text-white/75">Get bulk employee lunch management, weekly menu selection, dedicated delivery slots, and monthly billing.</p>
-          <ButtonLink href="/corporate" variant="accent" className="mt-8">Request Corporate Package</ButtonLink>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {["10–25 employees", "25–50 employees", "50+ employees", "Monthly invoices"].map((item) => (
-            <div key={item} className="rounded-3xl bg-white/10 p-6 text-2xl font-extrabold tracking-[-0.02em]">{item}</div>
-          ))}
+      <div className="container-gsd relative isolate overflow-hidden rounded-[36px] text-white shadow-2xl shadow-secondary/20">
+        <SectionBackdrop
+          src={sectionImages.officeTeamLunch}
+          overlay="linear-gradient(110deg, rgba(64,38,15,0.96) 0%, rgba(110,68,30,0.9) 48%, rgba(150,99,49,0.78) 100%)"
+        />
+        <div className="grid items-center gap-8 p-7 sm:p-8 md:p-14 lg:grid-cols-2">
+          <div>
+            <Reveal>
+              <Badge variant="glass">Corporate packages</Badge>
+            </Reveal>
+            <Reveal delay={80}>
+              <h2 className="mt-5 text-balance text-3xl font-extrabold leading-tight tracking-[-0.03em] md:text-5xl">Lunch plans for teams, offices, call centers, and banks.</h2>
+            </Reveal>
+            <Reveal delay={160}>
+              <p className="mt-5 leading-8 text-white/80">Get bulk employee lunch management, weekly menu selection, dedicated delivery slots, and monthly billing.</p>
+            </Reveal>
+            <Reveal delay={240}>
+              <CorporateRequestDialog>
+                <Button variant="accent" className="group/cta mt-8">
+                  Request Corporate Package
+                  <ArrowRight className="transition-transform duration-200 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                </Button>
+              </CorporateRequestDialog>
+            </Reveal>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {corporatePills.map(({ label, icon: Icon }, index) => (
+              <Reveal key={label} delay={200 + index * 90} className="h-full">
+                <div className="spotlight spotlight-dark hover-lift flex h-full flex-col gap-4 rounded-3xl border border-white/15 bg-white/10 p-5 shadow-lg shadow-black/10 backdrop-blur-md hover:border-white/30 hover:bg-white/15 sm:p-6">
+                  <span className="grid size-10 place-items-center rounded-full bg-white/15 text-accent ring-1 ring-white/20">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-lg font-extrabold leading-tight tracking-[-0.02em] sm:text-xl xl:text-[22px]">{label}</span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -225,7 +385,7 @@ export function ChefShowcaseSection() {
         <SectionHeader eyebrow="Home chefs" title="Verified home kitchens with real Pakistani food experience." />
         <div className="grid gap-5 md:grid-cols-3">
           {chefs.map((chef) => (
-            <Card key={chef.name} className="overflow-hidden p-0">
+            <Card key={chef.name} className="spotlight overflow-hidden p-0">
               <div className="relative h-64 overflow-hidden bg-card">
                 <FoodImage
                   src={chef.imageSrc}
@@ -277,7 +437,7 @@ export function TestimonialsSection() {
         <SectionHeader eyebrow="Testimonials" title="Built for the people who need reliable lunch every working day." />
         <div className="grid gap-5 md:grid-cols-3">
           {testimonials.map(([role, text]) => (
-            <Card key={role}>
+            <Card key={role} className="spotlight">
               <p className="text-xl font-bold leading-8 tracking-[-0.02em]">“{text}”</p>
               <p className="mt-6 text-sm font-bold text-secondary">{role}</p>
             </Card>
@@ -340,55 +500,86 @@ export function Footer() {
     { title: "Legal", links: [{ label: "Privacy Policy", href: "/" }, { label: "Terms", href: "/" }, { label: "Refund Policy", href: "/" }, { label: "Food Safety Policy", href: "/" }] }
   ];
 
+  const infoCards = [
+    {
+      title: "Contact",
+      lines: [
+        { icon: MapPin, text: "Lahore, Pakistan" },
+        { icon: MessageCircle, text: "WhatsApp ordering available" },
+        { icon: Mail, text: "support@gharsedaftar.pk", href: "mailto:support@gharsedaftar.pk" }
+      ]
+    },
+    {
+      title: "Lunch Hours",
+      lines: [
+        { icon: Clock, text: "Mon - Fri: 12 PM - 2 PM" },
+        { icon: CalendarDays, text: "Saturday: team add-on" },
+        { icon: RefreshCw, text: "Weekly menu updates" }
+      ]
+    }
+  ];
+
   return (
     <footer className="bg-primary px-4 py-6 text-white">
-      <div className="mx-auto max-w-[1240px] overflow-hidden rounded-[34px] border border-white/10 bg-[#153b25]">
-        <div className="grid gap-10 p-7 md:grid-cols-[1.35fr_1fr] md:p-10 lg:p-12">
+      <div className="relative mx-auto max-w-[1240px] overflow-hidden rounded-[34px] border border-white/10 bg-[#153b25]">
+        <div aria-hidden="true" className="pattern-jaali pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,#000,transparent_60%)]" />
+
+        <div className="relative grid gap-8 p-7 md:p-10 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-12 lg:p-12">
           <div>
             <div className="text-2xl font-extrabold tracking-[-0.03em]">Ghar Se Daftar</div>
             <p className="mt-4 max-w-md leading-7 text-white/70">Ghar Ka Khana, Ab Daftar Tak. A premium homemade meal subscription platform connecting office professionals with trusted women-led kitchens.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/subscribe" variant="accent">Start Weekly Plan</ButtonLink>
-              <ButtonLink href="/corporate" variant="secondary">Corporate Lunch</ButtonLink>
+              <ButtonLink href="/corporate" variant="glass">Corporate Lunch</ButtonLink>
             </div>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="rounded-[24px] bg-white/10 p-5">
-              <h3 className="text-sm font-extrabold uppercase tracking-[0.18em] text-accent">Contact</h3>
-              <div className="mt-4 space-y-2 text-sm text-white/72">
-                <p>Lahore, Pakistan</p>
-                <p>WhatsApp ordering available</p>
-                <p>support@gharsedaftar.pk</p>
+          {/* items-stretch: both cards take the taller card's height; no extra space below the content. */}
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
+            {infoCards.map(({ title, lines }) => (
+              <div key={title} className="flex h-full flex-col rounded-[24px] border border-white/10 bg-white/[0.07] p-5">
+                <h3 className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent">{title}</h3>
+                <ul className="mt-4 space-y-3 text-sm text-white/75">
+                  {lines.map(({ icon: Icon, text, href }) => (
+                    <li key={text} className="flex items-start gap-2.5">
+                      <Icon className="mt-0.5 size-4 shrink-0 text-white/45" aria-hidden="true" />
+                      {href ? (
+                        <a href={href} className="link-underline break-all hover:text-accent">{text}</a>
+                      ) : (
+                        <span>{text}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-            <div className="rounded-[24px] bg-white/10 p-5">
-              <h3 className="text-sm font-extrabold uppercase tracking-[0.18em] text-accent">Lunch Hours</h3>
-              <div className="mt-4 space-y-2 text-sm text-white/72">
-                <p>Mon - Fri: 12 PM - 2 PM</p>
-                <p>Saturday: team add-on</p>
-                <p>Weekly menu updates</p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
-        <div className="grid gap-8 border-t border-white/10 p-7 md:grid-cols-4 md:p-10 lg:p-12">
-          <div>
-            <p className="text-sm text-white/55">Inspired by home kitchens. Built for office routines.</p>
+
+        <Separator className="relative bg-white/10" />
+
+        <div className="relative grid grid-cols-2 gap-x-6 gap-y-8 p-7 sm:grid-cols-3 md:p-10 lg:grid-cols-[1.15fr_repeat(3,minmax(0,1fr))] lg:p-12">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+            <p className="max-w-xs text-sm leading-6 text-white/55">Inspired by home kitchens. Built for office routines.</p>
           </div>
           {linkGroups.map(({ title, links }) => (
-            <div key={title}>
-              <h3 className="font-extrabold text-white">{title}</h3>
-              <div className="mt-4 space-y-3 text-sm text-white/58">
+            <nav key={title} aria-label={title}>
+              <h3 className="text-sm font-extrabold text-white">{title}</h3>
+              <ul className="mt-4 space-y-3 text-sm text-white/60">
                 {links.map((item) => (
-                  <Link key={item.label} href={item.href} className="block transition hover:text-white">
-                    {item.label}
-                  </Link>
+                  <li key={item.label}>
+                    <Link href={item.href} className="link-underline focus-ring rounded-sm hover:text-accent">
+                      {item.label}
+                    </Link>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </nav>
           ))}
         </div>
-        <div className="flex flex-col gap-3 border-t border-white/10 px-7 py-5 text-xs font-semibold text-white/45 md:flex-row md:items-center md:justify-between md:px-10 lg:px-12">
+
+        <Separator className="relative bg-white/10" />
+
+        <div className="relative flex flex-col gap-2 px-7 py-5 text-xs font-semibold text-white/45 sm:flex-row sm:items-center sm:justify-between md:px-10 lg:px-12">
           <span>©2026 Ghar Se Daftar. All rights reserved.</span>
           <span>Fresh meals. Verified kitchens. Office delivery.</span>
         </div>

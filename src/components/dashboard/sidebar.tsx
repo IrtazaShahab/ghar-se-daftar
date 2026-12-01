@@ -44,6 +44,7 @@ const navConfigs: Record<string, NavItem[]> = {
   ADMIN: [
     { label: "Dashboard", href: "/admin", icon: BarChart3 },
     { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
+    { label: "Menu", href: "/admin/menu", icon: UtensilsCrossed },
     { label: "Deliveries", href: "/admin/deliveries", icon: Truck },
     { label: "Payments", href: "/admin/payments", icon: Wallet },
     { label: "Customers", href: "/admin/customers", icon: Users },

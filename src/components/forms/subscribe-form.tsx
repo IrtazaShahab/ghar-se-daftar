@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { FormSelect } from "@/components/ui/form-select";
 
 const schema = z.object({
   fullName: z.string().min(2),
@@ -47,11 +48,16 @@ export function SubscribeForm() {
         </label>
         <label className="grid gap-2 text-sm font-semibold">
           Plan
-          <select name="plan" className="focus-ring h-12 rounded-2xl border border-border bg-white px-4">
-            <option value="single">Single Meal — Rs.350</option>
-            <option value="weekly">Weekly Office Plan — Rs.1,750</option>
-            <option value="monthly">Monthly Subscription — Rs.6,500</option>
-          </select>
+          <FormSelect
+            name="plan"
+            defaultValue="single"
+            className="h-12 rounded-2xl bg-white px-4 font-normal"
+            options={[
+              { value: "single", label: "Single Meal — Rs.350" },
+              { value: "weekly", label: "Weekly Office Plan — Rs.1,750" },
+              { value: "monthly", label: "Monthly Subscription — Rs.6,500" }
+            ]}
+          />
         </label>
         <Button type="submit" className="w-full">Submit Subscription Request</Button>
         {status ? <p className="rounded-2xl bg-primary/10 p-4 text-sm font-semibold text-primary">{status}</p> : null}

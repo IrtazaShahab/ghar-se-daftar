@@ -14,6 +14,7 @@ import { DeliveryTracker } from "@/components/orders/delivery-tracker";
 import { LiveOrderBadge, OptimisticStatusProvider } from "@/components/orders/optimistic-status";
 import { ActionButton, ActionForm } from "@/components/admin/action-controls";
 import { Field, PageHeader, fieldClass } from "@/components/admin/ui";
+import { FormCombobox } from "@/components/ui/form-select";
 import { DeliverySummary, OrderItemsTable, Panel, PanelTitle } from "@/components/orders/order-details";
 import { AssignmentBadge, PaymentStatusBadge } from "@/components/orders/status-badges";
 
@@ -201,14 +202,20 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                   <div className="mt-5 border-t border-border pt-5">
                     <ActionForm action={adminAssignRider.bind(null, order.id)} submitLabel={delivery?.riderId ? "Reassign rider" : "Assign rider"} pendingLabel="Assigning…">
                       <Field label="Rider">
-                        <select name="riderId" required defaultValue={delivery?.riderId ?? ""} className={fieldClass}>
-                          <option value="" disabled>Choose a rider</option>
-                          {riders.map((rider) => (
-                            <option key={rider.id} value={rider.id}>
-                              {rider.displayName} · {rider.activeDeliveries} active
-                            </option>
-                          ))}
-                        </select>
+                        <FormCombobox
+                          name="riderId"
+                          required
+                          requiredMessage="Choose a rider to assign."
+                          defaultValue={delivery?.riderId ?? ""}
+                          placeholder="Choose a rider"
+                          searchPlaceholder="Search riders…"
+                          emptyText="No rider matches that name."
+                          options={riders.map((rider) => ({
+                            value: rider.id,
+                            label: rider.displayName,
+                            description: `${rider.activeDeliveries} active deliver${rider.activeDeliveries === 1 ? "y" : "ies"}`
+                          }))}
+                        />
                       </Field>
                     </ActionForm>
                   </div>
@@ -258,22 +265,28 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                 <div className="mt-5 border-t border-border pt-5">
                   <ActionForm action={adminAssignChef.bind(null, order.id)} submitLabel={order.assignedChefId ? "Reassign" : "Assign chef"}>
                     <Field label="Chef / kitchen">
-                      <select name="assignee" required defaultValue={order.assignedChefId ? `${order.assignedChefId}:${order.assignedKitchenId ?? ""}` : ""} className={fieldClass}>
-                        <option value="" disabled>Choose a chef</option>
-                        {chefs.map((chef) =>
-                          chef.kitchens.length > 0 ? (
-                            <optgroup key={chef.id} label={`${chef.displayName} (${chef.area})`}>
-                              {chef.kitchens.map((kitchen) => (
-                                <option key={kitchen.id} value={`${chef.id}:${kitchen.id}`}>
-                                  {chef.displayName} · {kitchen.name}{kitchen.area ? `, ${kitchen.area}` : ""}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ) : (
-                            <option key={chef.id} value={`${chef.id}:`}>{chef.displayName} ({chef.area})</option>
-                          )
-                        )}
-                      </select>
+                      <FormCombobox
+                        name="assignee"
+                        required
+                        requiredMessage="Choose a chef or kitchen to assign."
+                        defaultValue={order.assignedChefId ? `${order.assignedChefId}:${order.assignedKitchenId ?? ""}` : ""}
+                        placeholder="Choose a chef"
+                        searchPlaceholder="Search chefs, kitchens, areas…"
+                        emptyText="No chef or kitchen matches."
+                        options={chefs
+                          .filter((chef) => chef.kitchens.length === 0)
+                          .map((chef) => ({ value: `${chef.id}:`, label: chef.displayName, description: chef.area }))}
+                        groups={chefs
+                          .filter((chef) => chef.kitchens.length > 0)
+                          .map((chef) => ({
+                            label: `${chef.displayName} (${chef.area})`,
+                            options: chef.kitchens.map((kitchen) => ({
+                              value: `${chef.id}:${kitchen.id}`,
+                              label: `${chef.displayName} · ${kitchen.name}`,
+                              description: kitchen.area ?? chef.area
+                            }))
+                          }))}
+                      />
                     </Field>
                     <Field label="Note for chef (optional)">
                       <input name="note" maxLength={300} className={fieldClass} placeholder="e.g. Less spicy, pack separately" />

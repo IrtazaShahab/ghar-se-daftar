@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Loader2, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { LAHORE, areaAndCity, importPlaces, mapsConfigured, type LatLngLiteral, type Place } from "@/lib/maps/google";
 import { cn } from "@/lib/utils";
+import { menuPanel } from "@/components/ui/menu-styles";
 
 const PinMap = dynamic(() => import("@/components/maps/pin-map"), {
   ssr: false,
@@ -177,7 +178,7 @@ export function AddressPicker({
           {busy ? <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted" aria-label="Searching" /> : null}
         </div>
         {open && visible.length > 0 ? (
-          <ul id={`${listId}-list`} role="listbox" className="absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[18px] border border-border bg-white p-1 shadow-xl shadow-primary/10">
+          <ul id={`${listId}-list`} role="listbox" className={cn(menuPanel, "absolute inset-x-0 top-full mt-2 max-h-72 overflow-y-auto overscroll-contain animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-150 motion-reduce:animate-none")}>
             {visible.map((suggestion, index) => (
               <li
                 key={suggestion.id}
@@ -186,10 +187,13 @@ export function AddressPicker({
                 aria-selected={index === highlight}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => void choose(suggestion)}
-                className={cn("cursor-pointer rounded-2xl px-3 py-2.5 text-sm", index === highlight ? "bg-primary/10" : "hover:bg-card")}
+                className={cn("flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150", index === highlight ? "bg-highlight text-primary" : "hover:bg-highlight/70")}
               >
-                <p className="break-words font-semibold">{suggestion.main}</p>
-                {suggestion.secondary ? <p className="break-words text-xs text-muted">{suggestion.secondary}</p> : null}
+                <MapPin className="mt-0.5 size-4 shrink-0 text-primary/60" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block break-words font-semibold">{suggestion.main}</span>
+                  {suggestion.secondary ? <span className="block break-words text-xs text-muted">{suggestion.secondary}</span> : null}
+                </span>
               </li>
             ))}
             <li className="px-3 pb-1 pt-2 text-right text-[10px] text-muted" aria-hidden="true">Powered by Google</li>

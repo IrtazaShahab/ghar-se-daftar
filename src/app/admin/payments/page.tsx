@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db/prisma";
 import { requireAdminPage } from "@/lib/auth/guards";
 import { adminRecheckPayment, adminReconcilePayments, adminRecordPayment } from "@/app/actions/admin";
 import { ActionButton } from "@/components/admin/action-controls";
-import { EmptyRow, Field, PageHeader, Pagination, TableShell, Td, Th, fieldClass } from "@/components/admin/ui";
+import { EmptyRow, Field, PageHeader, Pagination, TableShell, Td, Th } from "@/components/admin/ui";
+import { FormSelect } from "@/components/ui/form-select";
 import { Panel, PanelTitle } from "@/components/orders/order-details";
 import { PaymentStatusBadge } from "@/components/orders/status-badges";
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, formatDateTime, formatRs } from "@/lib/orders/format";
@@ -91,16 +92,10 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
 
       <form method="get" className="glass-card flex flex-wrap items-end gap-4 rounded-[22px] p-5">
         <Field label="Status">
-          <select name="status" defaultValue={status ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {STATUSES.map((value) => <option key={value} value={value}>{PAYMENT_STATUS_LABELS[value]}</option>)}
-          </select>
+          <FormSelect name="status" defaultValue={status ?? ""} allLabel="All statuses" className="w-52" options={STATUSES.map((value) => ({ value, label: PAYMENT_STATUS_LABELS[value] }))} />
         </Field>
         <Field label="Method">
-          <select name="method" defaultValue={method ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {METHODS.map((value) => <option key={value} value={value}>{PAYMENT_METHOD_LABELS[value]}</option>)}
-          </select>
+          <FormSelect name="method" defaultValue={method ?? ""} allLabel="All methods" className="w-52" options={METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))} />
         </Field>
         <button type="submit" className="focus-ring inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-extrabold text-white hover:bg-[#183f28]">Filter</button>
         <Link href="/admin/payments" className="pb-3 text-sm font-bold text-primary hover:underline">Clear</Link>

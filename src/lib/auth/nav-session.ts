@@ -12,6 +12,7 @@ type NavUser = Awaited<ReturnType<typeof getCurrentUser>>;
  */
 const TTL_MS = 60_000;
 let cached: { promise: Promise<NavUser>; at: number } | null = null;
+export const NAV_SESSION_CHANGED = "gsd-nav-session-changed";
 
 export function getNavUser() {
   if (!cached || Date.now() - cached.at > TTL_MS) {
@@ -23,4 +24,5 @@ export function getNavUser() {
 
 export function clearNavUser() {
   cached = null;
+  window.dispatchEvent(new Event(NAV_SESSION_CHANGED));
 }

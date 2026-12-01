@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { ORDERABLE_OPTION_WHERE } from "@/lib/menu/public-menu";
 import type { CartLineInput } from "@/lib/validations/checkout";
 import { calculateOrderTotals, type OrderTotals } from "./pricing";
 
@@ -30,8 +31,9 @@ export async function priceCart(input: CartLineInput[]): Promise<PricedCart> {
     quantities.set(line.menuOptionId, (quantities.get(line.menuOptionId) ?? 0) + line.quantity);
   }
 
+  // Same availability rule as the website menu and the assistant (see lib/menu/public-menu.ts).
   const options = await prisma.menuOption.findMany({
-    where: { id: { in: [...quantities.keys()] }, isAvailable: true },
+    where: { id: { in: [...quantities.keys()] }, ...ORDERABLE_OPTION_WHERE },
     select: { id: true, name: true, items: true, price: true, menuDay: { select: { dayName: true } } }
   });
   const byId = new Map(options.map((option) => [option.id, option]));

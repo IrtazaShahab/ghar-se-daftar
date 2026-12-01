@@ -1,7 +1,10 @@
 import { MarketingNav } from "@/components/marketing/nav";
 import { Footer } from "@/components/marketing/landing-sections";
 import { Card, SectionHeader } from "@/components/ui/card";
-import { MenuDayTabs } from "@/components/marketing/menu-day-tabs";
+import { WeeklyMenu } from "@/components/marketing/weekly-menu";
+
+/** The menu comes from the database (Admin → Menu edits refresh it at once); this is a fallback refresh. */
+export const revalidate = 300;
 
 export const metadata = {
   title: "Weekly Menu",
@@ -27,7 +30,7 @@ export default function MenuPage() {
         {/* Menu Section */}
         <section className="py-16 md:py-20">
           <div className="container-gsd">
-            <MenuDayTabs />
+            <WeeklyMenu />
           </div>
         </section>
 

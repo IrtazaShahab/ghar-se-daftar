@@ -3,6 +3,7 @@ import type { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminPage } from "@/lib/auth/guards";
 import { EmptyRow, Field, PageHeader, Pagination, TableShell, Td, Th, fieldClass } from "@/components/admin/ui";
+import { FormSelect } from "@/components/ui/form-select";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/orders/status-badges";
 import { ALL_ORDER_STATUSES, ORDER_STATUS_LABELS } from "@/lib/orders/status";
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, formatDateTime, formatDay, formatRs } from "@/lib/orders/format";
@@ -93,22 +94,13 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           <input name="q" defaultValue={q} placeholder="Order #, name, email, phone, area" className={fieldClass} />
         </Field>
         <Field label="Order status">
-          <select name="status" defaultValue={status ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {ALL_ORDER_STATUSES.map((value) => <option key={value} value={value}>{ORDER_STATUS_LABELS[value]}</option>)}
-          </select>
+          <FormSelect name="status" defaultValue={status ?? ""} allLabel="All statuses" options={ALL_ORDER_STATUSES.map((value) => ({ value, label: ORDER_STATUS_LABELS[value] }))} />
         </Field>
         <Field label="Payment status">
-          <select name="payment" defaultValue={paymentStatus ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {PAYMENT_STATUSES.map((value) => <option key={value} value={value}>{PAYMENT_STATUS_LABELS[value]}</option>)}
-          </select>
+          <FormSelect name="payment" defaultValue={paymentStatus ?? ""} allLabel="All payments" options={PAYMENT_STATUSES.map((value) => ({ value, label: PAYMENT_STATUS_LABELS[value] }))} />
         </Field>
         <Field label="Payment method">
-          <select name="method" defaultValue={method ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {PAYMENT_METHODS.map((value) => <option key={value} value={value}>{PAYMENT_METHOD_LABELS[value]}</option>)}
-          </select>
+          <FormSelect name="method" defaultValue={method ?? ""} allLabel="All methods" options={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))} />
         </Field>
         <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1 lg:grid-cols-1">
           <Field label="From"><input type="date" name="from" defaultValue={params.range === "today" ? "" : params.from} className={fieldClass} /></Field>

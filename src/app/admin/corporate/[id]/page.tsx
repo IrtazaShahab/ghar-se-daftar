@@ -8,6 +8,7 @@ import { createCorporateQuote, sendCorporateQuote, updateCorporateRequest } from
 import { adminRecordPayment } from "@/app/actions/admin";
 import { ActionButton, ActionForm } from "@/components/admin/action-controls";
 import { Field, PageHeader, fieldClass } from "@/components/admin/ui";
+import { FormSelect } from "@/components/ui/form-select";
 import { Panel, PanelTitle } from "@/components/orders/order-details";
 import { CorporateQuoteBadge, CorporateRequestBadge, PaymentStatusBadge } from "@/components/orders/status-badges";
 import { PAYMENT_METHOD_LABELS, formatDateTime, formatDeliveryFee, formatRs } from "@/lib/orders/format";
@@ -126,9 +127,7 @@ export default async function AdminCorporateRequestPage({ params }: { params: Pr
             <PanelTitle icon={NotebookPen}>Status &amp; notes</PanelTitle>
             <ActionForm action={updateCorporateRequest.bind(null, request.id)} submitLabel="Save">
               <Field label="Status">
-                <select name="status" defaultValue={request.status} className={fieldClass}>
-                  {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                <FormSelect name="status" defaultValue={request.status} options={STATUS_OPTIONS.map(([value, label]) => ({ value, label }))} />
               </Field>
               <Field label="Internal notes">
                 <textarea name="adminNotes" defaultValue={request.adminNotes ?? ""} maxLength={2000} rows={4} className={`${fieldClass} h-auto py-2`} placeholder="Call summary, tasting date, decision makers…" />

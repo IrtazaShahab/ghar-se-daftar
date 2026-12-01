@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
 import { useOptimisticStatus, type StatusPatch } from "@/components/orders/optimistic-status";
@@ -13,11 +14,14 @@ type Variant = "primary" | "secondary" | "ghost" | "accent" | "danger";
 const DANGER = "border border-danger/25 bg-white text-danger hover:bg-danger/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60";
 const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";
 
+function notify(outcome: ActionResult) {
+  if (outcome.ok && outcome.message) toast.success(outcome.message);
+}
+
+/** Success messages are shown as a toast (see notify); errors stay inline next to the control, with retry. */
 function Feedback({ result, onRetry }: { result: ActionResult | null; onRetry?: () => void }) {
   if (!result) return null;
-  return result.ok ? (
-    result.message ? <p role="status" className="text-xs font-semibold text-success">{result.message}</p> : null
-  ) : (
+  return result.ok ? null : (
     <p role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-danger">
       {result.error}
       {onRetry ? (
@@ -70,6 +74,7 @@ export function ActionButton({
       try {
         const outcome = await action();
         setResult(outcome);
+        notify(outcome);
         if (outcome.ok && refresh) router.refresh();
       } catch {
         setResult({ ok: false, error: NETWORK_ERROR });
@@ -138,6 +143,7 @@ export function ActionForm({
       try {
         const outcome = await action(formData);
         setResult(outcome);
+        notify(outcome);
         if (outcome.ok) {
           if (resetOnSuccess) formRef.current?.reset();
           if (refresh) router.refresh();

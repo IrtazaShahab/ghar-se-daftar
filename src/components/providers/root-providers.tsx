@@ -3,6 +3,7 @@
 import { CartProvider } from "./cart-provider";
 import { SmoothScrollProvider } from "./smooth-scroll-provider";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
+import { ChatWidget } from "@/components/chatbot/chat-widget";
 import { CartDrawer } from "@/components/ordering/cart-drawer";
 import { ReactNode } from "react";
 import { CartDrawerProvider, useCartDrawer } from "./cart-drawer-provider";
@@ -45,6 +46,7 @@ function RootProvidersContent({ children }: { children: ReactNode }) {
       <CartDrawer isOpen={isOpen} onClose={closeCart} />
       {children}
       <WhatsAppButton />
+      <ChatWidget />
     </>
   );
 }

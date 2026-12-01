@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { RootProviders } from "@/components/providers/root-providers";
+import { CursorGlow } from "@/components/motion/cursor-glow";
+import { Toaster } from "@/components/ui/sonner";
 import { getOrganizationSchema } from "@/lib/seo";
 import { inter } from "./fonts";
 
@@ -95,9 +97,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body className="font-sans antialiased">
+        <CursorGlow />
         <RootProviders>
           {children}
         </RootProviders>
+        <Toaster />
       </body>
     </html>
   );

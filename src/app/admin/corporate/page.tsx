@@ -3,6 +3,7 @@ import type { CorporateRequestStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminPage } from "@/lib/auth/guards";
 import { EmptyRow, Field, PageHeader, Pagination, TableShell, Td, Th, fieldClass } from "@/components/admin/ui";
+import { FormSelect } from "@/components/ui/form-select";
 import { CorporateRequestBadge } from "@/components/orders/status-badges";
 import { formatDateTime, formatRs } from "@/lib/orders/format";
 
@@ -60,10 +61,7 @@ export default async function AdminCorporatePage({ searchParams }: { searchParam
           <input name="q" defaultValue={q} placeholder="Reference, company, contact, email" className={fieldClass} />
         </Field>
         <Field label="Status">
-          <select name="status" defaultValue={status ?? ""} className={fieldClass}>
-            <option value="">All</option>
-            {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <FormSelect name="status" defaultValue={status ?? ""} allLabel="All statuses" className="w-52" options={STATUSES.map(([value, label]) => ({ value, label }))} />
         </Field>
         <button type="submit" className="focus-ring inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-extrabold text-white hover:bg-[#183f28]">Filter</button>
         <Link href="/admin/corporate" className="pb-3 text-sm font-bold text-primary hover:underline">Clear</Link>

@@ -13,6 +13,9 @@ const TestimonialsSection = dynamic(() => import("@/components/marketing/landing
 const FAQSection = dynamic(() => import("@/components/marketing/landing-sections").then(mod => ({ default: mod.FAQSection })), { loading: () => <div className="min-h-96" />, ssr: true });
 const WhatsAppCTASection = dynamic(() => import("@/components/marketing/landing-sections").then(mod => ({ default: mod.WhatsAppCTASection })), { loading: () => <div className="min-h-96" />, ssr: true });
 
+/** The weekly menu comes from the database (Admin → Menu edits refresh it at once); this is a fallback refresh. */
+export const revalidate = 300;
+
 export const metadata = {
   title: "Ghar Se Daftar",
   description: "Premium homemade Pakistani office lunch subscriptions. Fresh meals delivered daily."

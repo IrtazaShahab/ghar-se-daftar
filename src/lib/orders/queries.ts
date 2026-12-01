@@ -31,6 +31,15 @@ export async function getCustomerOrder(orderNumber: string, userId: string) {
   });
 }
 
+/** Minimal customer-owned projection for chat. No contact, address or provider data. */
+export async function getCustomerOrderSummary(userId: string, orderNumber?: string) {
+  return prisma.order.findFirst({
+    where: { userId, ...(orderNumber ? { orderNumber } : {}) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { orderNumber: true, status: true, paymentStatus: true, deliveryDate: true, deliverySlot: true }
+  });
+}
+
 export async function getOrderForAdmin(orderId: string) {
   return prisma.order.findUnique({ where: { id: orderId }, include: orderDetailInclude });
 }

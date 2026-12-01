@@ -1,6 +1,8 @@
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Table, TableCell, TableHead } from "@/components/ui/table";
+import { Pagination as PaginationRoot, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
 
 /** Small building blocks shared by the admin and kitchen areas. */
 
@@ -65,23 +67,21 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: Rea
   );
 }
 
-/** Horizontally scrollable table container (mobile friendly). */
+/** Horizontally scrollable table container (mobile friendly), built on shadcn Table. */
 export function TableShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="glass-card overflow-hidden rounded-[22px]">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">{children}</table>
-      </div>
+      <Table className="min-w-[760px] text-left [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-white/60">{children}</Table>
     </div>
   );
 }
 
 export function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <th scope="col" className={cn("bg-card px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-muted", className)}>{children}</th>;
+  return <TableHead scope="col" className={cn("h-auto whitespace-normal bg-card px-4 py-3 text-xs font-bold uppercase tracking-[0.12em] text-muted", className)}>{children}</TableHead>;
 }
 
 export function Td({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <td className={cn("border-t border-border px-4 py-3 align-top", className)}>{children}</td>;
+  return <TableCell className={cn("whitespace-normal border-t border-border px-4 py-3 align-top", className)}>{children}</TableCell>;
 }
 
 export const fieldClass =
@@ -96,7 +96,14 @@ export function Field({ label, children, className }: { label: string; children:
   );
 }
 
-/** Previous/next links for list pages; keeps the current filters. */
+/** Pages to show: first, last, and a window around the current page; null = ellipsis. */
+function pageWindow(page: number, pageCount: number): (number | null)[] {
+  const pages = new Set([1, pageCount, page - 1, page, page + 1].filter((value) => value >= 1 && value <= pageCount));
+  const sorted = [...pages].sort((a, b) => a - b);
+  return sorted.flatMap((value, index) => (index > 0 && value - sorted[index - 1] > 1 ? [null, value] : [value]));
+}
+
+/** shadcn Pagination for list pages (previous / numbered pages / next); keeps the current filters. */
 export function Pagination({ page, pageCount, params, basePath }: { page: number; pageCount: number; params: Record<string, string | undefined>; basePath: string }) {
   if (pageCount <= 1) return null;
   const href = (target: number) => {
@@ -104,15 +111,40 @@ export function Pagination({ page, pageCount, params, basePath }: { page: number
     search.set("page", String(target));
     return `${basePath}?${search.toString()}`;
   };
-  const linkClass = "focus-ring inline-flex h-10 items-center rounded-full border border-border bg-white px-4 text-sm font-bold text-primary hover:bg-card";
+  const stepClass = "h-10 w-auto gap-1 border border-border bg-white px-4 text-sm";
 
   return (
-    <nav className="flex items-center justify-between gap-3" aria-label="Pagination">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted">Page {page} of {pageCount}</p>
-      <div className="flex gap-2">
-        {page > 1 ? <Link href={href(page - 1)} className={linkClass}>Previous</Link> : null}
-        {page < pageCount ? <Link href={href(page + 1)} className={linkClass}>Next</Link> : null}
-      </div>
-    </nav>
+      <PaginationRoot className="mx-0 w-auto justify-end" aria-label="Pagination">
+        <PaginationContent className="flex-wrap">
+          {page > 1 ? (
+            <PaginationItem>
+              <PaginationLink asChild size="default" className={stepClass} aria-label="Go to previous page">
+                <Link href={href(page - 1)}><ChevronLeft aria-hidden="true" /><span className="hidden sm:inline">Previous</span></Link>
+              </PaginationLink>
+            </PaginationItem>
+          ) : null}
+          {pageWindow(page, pageCount).map((value, index) =>
+            value === null ? (
+              <PaginationItem key={`gap-${index}`} className="hidden sm:block"><PaginationEllipsis /></PaginationItem>
+            ) : (
+              <PaginationItem key={value} className={cn(value !== page && "hidden sm:block")}>
+                <PaginationLink asChild isActive={value === page}>
+                  <Link href={href(value)} aria-label={`Page ${value}`}>{value}</Link>
+                </PaginationLink>
+              </PaginationItem>
+            )
+          )}
+          {page < pageCount ? (
+            <PaginationItem>
+              <PaginationLink asChild size="default" className={stepClass} aria-label="Go to next page">
+                <Link href={href(page + 1)}><span className="hidden sm:inline">Next</span><ChevronRight aria-hidden="true" /></Link>
+              </PaginationLink>
+            </PaginationItem>
+          ) : null}
+        </PaginationContent>
+      </PaginationRoot>
+    </div>
   );
 }

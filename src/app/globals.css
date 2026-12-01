@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 :root {
   --background: #f6f0e4;
@@ -11,19 +12,55 @@
   --card: #fffaf1;
   --danger: #b94a48;
   --success: #3f7d4a;
+
+  /*
+   * shadcn/ui tokens, mapped onto the brand palette above.
+   * Note: in this project `muted` is a TEXT colour (text-muted) — shadcn
+   * components use `muted-foreground` for text and are themed so they never
+   * use `bg-muted` as a surface. `accent` is our gold, so menu hovers use a
+   * light green (primary/8) instead of shadcn's default bg-accent.
+   */
+  --primary-foreground: #ffffff;
+  --primary-deep: #163a24;
+  --secondary-foreground: #ffffff;
+  --accent-foreground: #18231b;
+  --muted-foreground: #687166;
+  --card-foreground: #18231b;
+  --popover: #fffaf1;
+  --popover-foreground: #18231b;
+  --input: #e4d8c4;
+  --ring: #214f32;
+  --destructive: #b94a48;
+  /* Light green hover/focus row in every dropdown. */
+  --highlight: #e7f0e3;
+  /* Matches <Card> (rounded-[26px]); exposed as `rounded-card`. */
+  --radius: 1.625rem;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-deep: var(--primary-deep);
   --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-danger: var(--danger);
+  --color-destructive: var(--destructive);
+  --color-highlight: var(--highlight);
   --color-success: var(--success);
+  --radius-card: var(--radius);
   --font-sans: var(--font-inter);
   --font-serif: var(--font-inter);
 }
@@ -106,19 +143,6 @@ body {
 
 .menu-tabs-scroll::-webkit-scrollbar {
   display: none;
-}
-
-.menu-tab-button {
-  transition: color 220ms ease-in-out, background-color 220ms ease-in-out,
-    box-shadow 220ms ease-in-out, transform 220ms ease-in-out;
-}
-
-.menu-tab-button:hover {
-  transform: translateY(-1px);
-}
-
-.menu-tab-button.is-active {
-  animation: menu-tab-select 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .menu-panel-enter > * {
@@ -207,17 +231,7 @@ body {
   }
 }
 
-@keyframes menu-tab-select {
-  from {
-    transform: scale(0.96);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .menu-tab-button,
   .menu-panel-enter > *,
   .nav-link,
   .nav-link::after,
@@ -225,5 +239,208 @@ body {
   .nav-mobile-link {
     transition: none;
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion system                                                       */
+/* Everything below animates transform/opacity only and is disabled    */
+/* for prefers-reduced-motion.                                         */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Scroll reveal (see components/motion/reveal.tsx). Content is only hidden
+ * when JS runs and motion is allowed, so it is never lost without JS.
+ * Reveal wraps the animated element, so hover transforms on the child
+ * are not delayed by --reveal-delay.
+ */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, var(--reveal-y, 22px), 0);
+  }
+
+  [data-reveal="in"] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+}
+
+/* Lift on hover; pairs with .premium-lift but lighter, for dense groups. */
+.hover-lift {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 260ms ease, background-color 260ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hover-lift:hover {
+    transform: translateY(-4px);
+  }
+}
+
+/*
+ * Cursor spotlight for cards. CursorGlow writes --spot-x/--spot-y on the
+ * hovered `.spotlight` element. ::before is a soft inner glow kept *behind*
+ * the card's content (isolation + z-index -1); ::after is a 1px border glow.
+ */
+@layer components {
+  .spotlight {
+    position: relative;
+    isolation: isolate;
+  }
+}
+
+.spotlight::before,
+.spotlight::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.spotlight::before {
+  z-index: -1;
+  background: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(217 168 95 / 0.16), transparent 65%);
+}
+
+.spotlight::after {
+  padding: 1px;
+  background: radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(217 168 95 / 0.7), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.spotlight-dark::before {
+  background: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(255 255 255 / 0.1), transparent 65%);
+}
+
+.spotlight-dark::after {
+  background: radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(232 196 135 / 0.75), transparent 70%);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .spotlight:hover::before,
+  .spotlight:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Global cursor glow (components/motion/cursor-glow.tsx). */
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 620px;
+  height: 620px;
+  margin: -310px 0 0 -310px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(217 168 95 / 0.14) 0%, rgb(33 79 50 / 0.07) 42%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms ease;
+  will-change: transform;
+}
+
+.cursor-glow[data-visible="true"] {
+  opacity: 1;
+}
+
+/* Animated underline for text links on dark surfaces (footer). */
+.link-underline {
+  position: relative;
+  display: inline-flex;
+  transition: color 200ms ease;
+}
+
+.link-underline::after {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-underline:hover::after,
+.link-underline:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Slow "Ken Burns" zoom for section background photos. */
+.bg-slow-zoom {
+  animation: slow-zoom 26s ease-in-out infinite alternate;
+  transform-origin: 50% 40%;
+}
+
+@keyframes slow-zoom {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+/* Subtle repeating pattern (jaali-like diamonds) for dark brand surfaces. */
+.pattern-jaali {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1'%3E%3Cpath d='M22 2 42 22 22 42 2 22Z'/%3E%3Cpath d='M22 12 32 22 22 32 12 22Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 44px 44px;
+}
+
+/* FAQ: the answer fades in while the accordion height opens. */
+[data-slot="accordion-content"][data-state="open"] .faq-answer {
+  animation: faq-answer-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes faq-answer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Sliding pill for the weekly-menu day tabs. */
+.tab-pill {
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-lift,
+  .hover-lift:hover,
+  .bg-slow-zoom,
+  [data-slot="accordion-content"][data-state="open"] .faq-answer {
+    transition: none;
+    animation: none;
+    transform: none;
+  }
+
+  /* The pill still moves (position is set inline), it just doesn't glide. */
+  .tab-pill,
+  .link-underline::after {
+    transition: none;
+  }
+
+  .cursor-glow {
+    display: none;
   }
 }

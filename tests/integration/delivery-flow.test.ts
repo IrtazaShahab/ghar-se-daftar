@@ -172,6 +172,12 @@ describe("delivery flow", { skip }, () => {
     assert.ok(tracking?.delivery?.live, "fresh location is shown");
     assert.ok(tracking?.delivery?.eta && !tracking.delivery.eta.arriving);
     assert.equal(await queries.getCustomerTracking(orderNumber, ids.otherCustomer), null, "another customer gets nothing");
+    const { getCustomerOrderSummary } = await import("../../src/lib/orders/queries");
+    const summary = await getCustomerOrderSummary(ids.customer, orderNumber);
+    assert.equal(summary?.status, "OUT_FOR_DELIVERY");
+    assert.deepEqual(Object.keys(summary ?? {}).sort(), ["deliveryDate", "deliverySlot", "orderNumber", "paymentStatus", "status"]);
+    assert.equal(await getCustomerOrderSummary(ids.otherCustomer, orderNumber), null);
+    assert.equal((await getCustomerOrderSummary(ids.customer))?.orderNumber, orderNumber);
 
     // A stale point is not shown as live (admins still see it, flagged).
     await prisma.delivery.update({ where: { orderId: ids.order }, data: { lastLocationAt: new Date(Date.now() - 10 * 60_000) } });

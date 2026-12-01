@@ -2,12 +2,13 @@
 
 import { useCart } from "@/store/cart";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 import { AlertCircle, ArrowLeft, Banknote, Building2, Clock, CreditCard, Loader2, Lock, ShoppingBag, Smartphone, User } from "lucide-react";
 import Link from "next/link";
@@ -366,24 +367,42 @@ export function CheckoutForm({ defaults }: { defaults: CheckoutDefaults }) {
                     {delivery.isToday ? "First delivery today" : "First delivery"}: <strong className="text-foreground">{formatDay(new Date(delivery.firstDeliveryDate))}</strong>
                   </p>
                 ) : null}
-                <select
-                  id="deliverySlot"
-                  {...register("deliverySlot")}
-                  disabled={isSubmitting || !delivery || slots.length === 0}
-                  className={cn(
-                    "focus-ring h-[52px] w-full min-w-0 rounded-[18px] border border-border bg-white/85 px-4 text-sm transition hover:border-primary/30 focus:border-primary disabled:opacity-60",
-                    errors.deliverySlot && "border-danger bg-danger/5"
+                <Controller
+                  control={control}
+                  name="deliverySlot"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? ""}
+                      onValueChange={field.onChange}
+                      disabled={isSubmitting || !delivery || slots.length === 0}
+                    >
+                      <SelectTrigger
+                        id="deliverySlot"
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        size="lg"
+                        aria-invalid={errors.deliverySlot ? true : undefined}
+                        className="w-full"
+                      >
+                        <SelectValue placeholder={!delivery ? "Loading delivery times…" : slots.length === 0 ? "No delivery times available" : "Select a time"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {slotGroups.map(([label, group], index) => (
+                          <SelectGroup key={label}>
+                            {index > 0 ? <SelectSeparator /> : null}
+                            <SelectLabel>{label}</SelectLabel>
+                            {group.map((slot) => (
+                              <SelectItem key={slot.value} value={slot.value}>
+                                <Clock aria-hidden="true" />
+                                {slot.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   )}
-                >
-                  <option value="">{!delivery ? "Loading delivery times…" : slots.length === 0 ? "No delivery times available" : "Select a time"}</option>
-                  {slotGroups.map(([label, group]) => (
-                    <optgroup key={label} label={label}>
-                      {group.map((slot) => (
-                        <option key={slot.value} value={slot.value}>{slot.label}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                />
                 {errors.deliverySlot ? <span className="text-xs font-semibold text-danger">{errors.deliverySlot.message}</span> : null}
                 {delivery && slots.length === 0 ? (
                   <span className="text-xs font-semibold text-danger">No delivery times can be booked right now. Please contact us on WhatsApp.</span>

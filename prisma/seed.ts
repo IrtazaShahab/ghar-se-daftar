@@ -10,9 +10,10 @@ loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 const prisma = new PrismaClient();
 
 /**
- * Idempotent seed: safe to run repeatedly. Menu rows use the stable ids from
- * src/data/menu.ts so carts built from the website map to real database prices.
- * Prices edited later in the database are kept (only name/items are refreshed).
+ * Idempotent seed: safe to run repeatedly. It creates the starting menu from
+ * src/data/menu.ts (stable ids) and never overwrites it afterwards: dishes,
+ * prices, availability and the live week are managed in Admin → Menu, and
+ * re-running the seed must not undo those edits.
  */
 const MENU_WEEK_ID = "menu-week-standard";
 
@@ -26,7 +27,7 @@ async function seedMenu() {
       endsOn: new Date("2030-12-31"),
       isActive: true
     },
-    update: { isActive: true }
+    update: {}
   });
 
   for (const day of weeklyMenu) {
@@ -48,7 +49,7 @@ async function seedMenu() {
           price: option.price ?? 350,
           isAvailable: true
         },
-        update: { name: option.name, items: option.items }
+        update: {}
       });
     }
   }
