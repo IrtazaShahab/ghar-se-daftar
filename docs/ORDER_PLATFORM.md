@@ -48,11 +48,17 @@ quantities. Names and prices come from `MenuOption` in the database
 | --- | --- | --- |
 | Cash on Delivery | Live | Admin marks the order delivered with "cash collected", or records it in `/admin/payments` |
 | Easypaisa / JazzCash | Coming soon (configuration required) | A verified provider webhook or server-side verification |
-| Debit / Credit Card | Coming soon (configuration required) | A verified provider webhook or server-side verification |
+| Debit / Credit Card | Live through Safepay once its keys are set ([setup](#card-payments-safepay)) | The server asks Safepay and the transaction is paid for the exact order amount |
 | Bank transfer, Invoice (corporate) | Live | Admin records the payment received |
 
 Online payments can never be marked paid by hand, and a browser redirect is never
-treated as proof of payment. See [Connecting an online provider](#connecting-an-online-provider).
+treated as proof of payment. An order paid online can be confirmed only after its
+payment is `PAID`. A verified payment confirms a pending order automatically, so
+a kitchen never cooks an unpaid card order. If money is captured for an order
+that was already cancelled, the payment stays `PAID`, is flagged *Refund required*
+in `/admin/payments`, and admins are alerted. See
+[Card payments (Safepay)](#card-payments-safepay) and
+[Connecting an online provider](#connecting-an-online-provider).
 
 Payment rules by order type live in `src/lib/payments/policy.ts`. Standard orders
 offer Easypaisa/JazzCash, COD and card. Corporate plans never offer COD. Set
@@ -63,7 +69,9 @@ offer Easypaisa/JazzCash, COD and card. Corporate plans never offer COD. Set
 `src/lib/notifications/`: each email is recorded in `Notification` with a unique
 `dedupeKey`, so it is sent once. Customers get emails for order received,
 confirmed, out for delivery, delivered, cancelled and payment received. Admins get
-an in-app feed on `/admin`, plus email if `ADMIN_NOTIFICATION_EMAILS` is set. When
+an in-app feed on `/admin`, plus email if `ADMIN_NOTIFICATION_EMAILS` is set. This
+includes a *Refund required* alert when an online payment arrives for a cancelled
+order (the customer gets no "payment received" email for it). When
 `EMAIL_PROVIDER` is not configured, emails are recorded as `SKIPPED` and ordering
 still works.
 
@@ -77,15 +85,16 @@ still works.
 | `/dashboard/customer/orders` | Customer | Order history with status and payment |
 | `/admin` | Admin | Today's orders, pipeline counts, revenue, COD to collect, activity |
 | `/admin/orders`, `/admin/orders/[id]` | Admin | Search/filter, full detail and all actions |
-| `/admin/payments` | Admin | All payment attempts, provider readiness, record offline payments |
+| `/admin/payments` | Admin | All payment attempts, provider readiness, record offline payments, re-check online payments with the provider |
 | `/admin/customers` | Admin | Customers, order counts, spend |
 | `/admin/corporate`, `/admin/corporate/[id]` | Admin | Requests, notes, quotations, corporate payments |
 | `/admin/chefs` | Admin | Create chefs from existing accounts, kitchens, activate/deactivate |
 | `/chef`, `/chef/orders`, `/chef/orders/[id]` | Chef | Assigned orders only: New / Accepted / Preparing / Ready / Completed |
 | `/corporate-order` | Public | Corporate lead form (no payment) |
 | `/corporate/quote/<token>` | Company (private link) | Review, accept/decline, choose payment |
-| `POST /api/webhooks/payments/<provider>` | Payment provider | Signed webhooks (rejected until the provider is live) |
-| `GET /api/payments/return/<provider>` | Customer browser | Re-verifies with the provider, then shows the order |
+| `POST /api/webhooks/payments/<provider>` | Payment provider | Signed webhooks (503 until the provider is configured). Safepay: `/api/webhooks/payments/safepay` |
+| `GET /api/payments/return/<provider>` | Customer browser | Re-verifies with the provider, then shows the order. The cancel link adds `&outcome=cancelled` |
+| `GET /api/cron/reconcile-payments` | Scheduler (`Bearer CRON_SECRET`) | Re-checks unsettled card payments with the provider (503 until `CRON_SECRET` is set) |
 
 `/dashboard/admin` and `/dashboard/chef` now redirect to `/admin` and `/chef`.
 
@@ -122,6 +131,9 @@ Every email attempt is stored in the `Notification` table with status `SENT`,
 `SKIPPED` (with the missing setting) or `FAILED` (with a reason such as an
 authentication failure or a rejected recipient). Server logs show one
 `[email] …` line per attempt; passwords are never logged.
+
+Card payments need the `SAFEPAY_*` variables. See
+[Card payments (Safepay)](#card-payments-safepay).
 
 ### 2. Database migrations
 
@@ -208,9 +220,17 @@ assign chef. As chef: accept → start preparation → mark ready. As admin: out
 delivery → *Mark delivered · cash collected* → payment becomes Paid. The customer's
 tracking page shows every step.
 
-**D/E. Easypaisa, JazzCash and card:** they appear as "Coming soon" and can't be
-selected. `/admin/payments` lists the missing configuration for each. Webhooks
-return 503 until a provider is live.
+**D. Card (Safepay sandbox):** with sandbox keys set
+([setup](#card-payments-safepay)), choose Debit / Credit Card → Place Order →
+Safepay's hosted page shows the same total → pay with one of Safepay's sandbox
+test cards → you return to `/orders/GSD-…` with payment Paid and the order
+Confirmed. Run it again and click cancel on Safepay's page: the order page says
+the card payment was cancelled, the order stays Pending and unpaid, and admin
+can't confirm it.
+
+**E. Easypaisa and JazzCash:** they appear as "Coming soon" and can't be
+selected. `/admin/payments` lists the missing configuration for each. Their
+webhooks return 503.
 
 **F. Corporate:** submit `/corporate-order` → reference shown → the request appears
 in `/admin/corporate` → open it, set *Contacted*, create a quotation → **Send to
@@ -225,15 +245,191 @@ found. As another chef, open `/chef/orders/<id>` for an order not assigned to yo
 **Double submit:** double-click Place Order. The button disables immediately and
 the server's idempotency key returns the same order, so only one is created.
 
+## Card payments (Safepay)
+
+Cards are paid on Safepay's Hosted Checkout, so card numbers never reach this
+app. The code is in `src/lib/payments/providers/safepay/`, and the rules for
+applying a result are in `src/lib/payments/settlement.ts`. It uses the
+`@sfpy/node-core` SDK pinned at `0.3.7`. Safepay's online docs show method names
+this version doesn't have, so check the SDK itself before upgrading it.
+
+### How a card payment works
+
+1. **Checkout.** The server creates a Safepay session for the order total, gets
+   a short-lived checkout token and redirects the customer to Safepay. Safepay
+   amounts are in paisa (Rs. 450 is sent as `45000`). The order is `PENDING`, its
+   payment is `PROCESSING`, and the Safepay tracker id (`track_…`) is saved as the
+   payment's provider reference. If Safepay can't start the session (it's given 15
+   seconds), the order is still saved, its payment is marked `FAILED`, and the
+   customer sees the confirmation page.
+2. **Return, cancel and webhook.** Each of these only tells the server *when* to
+   check. The server then asks Safepay for the tracker itself, and only that
+   answer counts. Query strings and webhook bodies are never trusted.
+3. **Result.**
+
+   | Safepay tracker state | Payment | Order |
+   | --- | --- | --- |
+   | `TRACKER_ENDED` with the exact amount and currency | `PAID` | `PENDING` → `CONFIRMED` |
+   | `TRACKER_ENDED` with a different amount or currency | `FAILED` (reason recorded) | Unchanged |
+   | `TRACKER_CANCELLED`, `_EXPIRED`, `_VOIDED`, `_REVERSED` | `FAILED` | Unchanged |
+   | Anything else (e.g. a declined card the customer can retry) | `PROCESSING` | Unchanged |
+
+   A settled payment (`PAID` or `REFUNDED`) is never changed again. Retried
+   webhooks are ignored by Safepay's event id, and when the return and the
+   webhook arrive together only one of them applies the result. A result for an
+   earlier tracker (the customer has since started a new attempt) is ignored.
+4. **Safety net.** If both the browser return and the webhook are missed, a card
+   payment that is still `PENDING`/`PROCESSING` is re-checked with Safepay:
+   - when the customer opens or refreshes their order page (at most every 20 s);
+   - by an admin on `/admin/payments`: **Recheck with Safepay** on one payment,
+     or **Recheck all unsettled online payments**;
+   - by the scheduled job `GET /api/cron/reconcile-payments` (see *Reconciliation*).
+
+   All of these settle through the same code as the return and webhook, so a
+   payment is still only ever marked paid from Safepay's own record.
+
+### Unpaid, cancelled and abandoned card payments
+
+- **Cancelled on Safepay / card declined / customer came back without paying:**
+  the order stays `PENDING` and is never sent to the kitchen (an online order can
+  be confirmed only once its payment is `PAID`). The order page explains this and
+  shows **Complete payment**.
+- **Complete payment** (`src/lib/payments/resume.ts`) never creates a second
+  charge. It first asks Safepay about the current tracker:
+  - paid → the order is confirmed, no new checkout;
+  - still open → the customer goes back to the **same** tracker (a tracker can
+    be paid only once);
+  - cancelled/expired, or checkout never started → a new tracker on the same
+    payment record (the old one is kept in `metadata.previousReferences`), with a
+    compare-and-set so two clicks or tabs can't open two attempts;
+  - paid but not accepted (amount mismatch) → refused; an admin must look.
+
+  It is offered only while the order is `PENDING` and its delivery day hasn't
+  passed.
+- **Abandoned:** nothing is cancelled automatically. The order stays `PENDING`
+  with payment `PROCESSING` until the customer pays, Safepay expires the tracker
+  (payment `FAILED`), or an admin cancels the order. If money arrives after a
+  cancellation it is flagged **Refund required** (see *Refunds*).
+
+### Reconciliation
+
+`GET /api/cron/reconcile-payments` re-checks up to 20 card payments that are
+unsettled, created in the last 7 days and untouched for 5 minutes. It needs
+`CRON_SECRET` (16+ characters) and the header `Authorization: Bearer <CRON_SECRET>`,
+returns counts only, and answers 503 while `CRON_SECRET` is unset.
+
+To run it on Vercel, set `CRON_SECRET` in the project's environment variables and
+add a `vercel.json` (not included, so the deployment configuration is unchanged
+until you choose to):
+
+```json
+{ "crons": [{ "path": "/api/cron/reconcile-payments", "schedule": "0 * * * *" }] }
+```
+
+Hobby plans allow cron jobs once a day only (use e.g. `"0 3 * * *"`); Pro plans
+allow the hourly schedule above. Any external scheduler that sends the header
+works too. The webhook remains the primary path; this is a backstop.
+
+### Sandbox setup
+
+1. Sign in to the sandbox dashboard (<https://sandbox.api.getsafepay.com/dashboard>)
+   and copy the API key and secret key from **Developers**.
+2. Add them to `.env.local`:
+
+   ```env
+   SAFEPAY_ENVIRONMENT=sandbox
+   SAFEPAY_HOST=https://sandbox.api.getsafepay.com
+   SAFEPAY_PUBLIC_KEY=sec_…      # the API key; it is the public merchant key despite the prefix
+   SAFEPAY_SECRET_KEY=…          # sent only as a server-side header
+   SAFEPAY_WEBHOOK_SECRET=…      # optional in sandbox, required in production
+   ```
+
+   `PAYMENT_ENVIRONMENT` is not used by Safepay.
+3. Check the setup from a terminal (sandbox only, no database writes):
+
+   ```bash
+   npm run safepay:check                        # validates the config, creates a Rs. 100 test session, prints its checkout URL
+   npm run safepay:check -- --amount 450        # same for Rs. 450
+   npm run safepay:check -- --tracker track_…   # what Safepay reports for an existing tracker
+   ```
+
+4. Restart `npm run dev`. `/admin/payments` shows Safepay as *Live. Sandbox: test
+   cards only, no real money moves*, and checkout offers Debit / Credit Card.
+
+**Webhooks locally:** Safepay can't reach `localhost`, so in local testing the
+payment is settled when the browser returns to `http://localhost:3000` (or, if
+that return is missed, when the order page re-checks). Local development must run
+on port 3000: the return link is built from `NEXT_PUBLIC_APP_URL`, and a mismatch
+(e.g. `:3100`) sends the customer back to a port nothing listens on, leaving a
+paid order `PROCESSING`. To test webhooks, use a deployed
+preview (sandbox keys are allowed there) or a tunnel. Register
+`https://<domain>/api/webhooks/payments/safepay` in the Safepay dashboard and put
+that endpoint's shared secret in `SAFEPAY_WEBHOOK_SECRET`. Safepay signs webhooks
+with HMAC-SHA512 in the `X-SFPY-SIGNATURE` header. A bad or missing signature gets
+401, and nothing is fetched from Safepay.
+
+### Safeguards
+
+- `SAFEPAY_HOST` must be exactly the host for `SAFEPAY_ENVIRONMENT`
+  (`https://sandbox.api.getsafepay.com` or `https://api.getsafepay.com`). Every
+  tracker Safepay returns is also checked against that environment.
+- The production Vercel deployment (`VERCEL_ENV=production`) refuses sandbox keys,
+  so real customers can't "pay" with test cards.
+- Production requires `SAFEPAY_WEBHOOK_SECRET`. A customer who closes the tab after
+  paying is confirmed only by the webhook.
+- All keys are server-only (never `NEXT_PUBLIC_*`). Configuration errors name the
+  variable, never its value, and Safepay responses are validated without echoing
+  their contents into logs.
+
+### Refunds
+
+Refunds are not automated. `/admin/payments` marks any card payment that is
+`PAID` on a cancelled order with **Refund required: order cancelled**. When the
+payment arrives *after* the order was cancelled, admins also get a feed entry and
+an email. Issue the refund from the Safepay dashboard.
+
+### Going live
+
+All card payments go to ONE Ghar Se Daftar Safepay merchant account, and Safepay
+settles them into the ONE bank account linked to that account. There are no
+split payments, sub-merchants or chef payouts in the app; chefs are paid outside
+it. Safepay pays out the net amount (the payment minus its fee and the tax on
+that fee, and any withholding it is required to deduct), so a Rs. 450 order
+doesn't settle as Rs. 450.
+
+1. Safepay approves the **live** merchant account (KYC documents, website
+   checklist, settlement bank account certificate). The live account is separate
+   from the sandbox account and has its own keys.
+2. In the live dashboard: **Developers → API** for the keys; **Developers →
+   Endpoints → Add an endpoint** for
+   `https://<your-domain>/api/webhooks/payments/safepay` (HTTPS), then copy its
+   shared secret.
+3. In Vercel → Environment Variables → **Production** only, set
+   `SAFEPAY_ENVIRONMENT=production`, `SAFEPAY_HOST=https://api.getsafepay.com`,
+   `SAFEPAY_PUBLIC_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET`, and
+   `CRON_SECRET` if you schedule reconciliation. Keep the sandbox values in
+   Preview and `.env.local`. Redeploy.
+4. `/admin/payments` must show *Live. Production: real card payments…*. If it
+   shows *Configuration required*, it names the missing variable.
+5. Place one small real card order, check that it turns Paid and Confirmed and
+   that the webhook was received (a `PaymentEvent` row), then refund it from the
+   Safepay dashboard.
+
+Before going live, confirm with a real sandbox webhook delivery that it's
+accepted (200, not 401). Safepay's docs don't say exactly which bytes are signed,
+so the app accepts an HMAC of the raw body, the re-serialised JSON, or its `data`
+object, always with the secret.
+
 ## Connecting an online provider
 
 Everything around the provider is in place: the payment rows, the webhook and
 return routes, signature verification, de-duplication of webhook events, and
-amount checks. What's missing is the provider-specific API calls, which need
-merchant credentials and the provider's documentation.
+amount checks. Card payments already use this through Safepay (above), which is a
+worked example. Easypaisa and JazzCash still need their provider-specific API
+calls, which need merchant credentials and the provider's documentation.
 
-1. Get merchant/sandbox credentials and the integration guide (Easypaisa,
-   JazzCash, or a card gateway).
+1. Get merchant/sandbox credentials and the integration guide (Easypaisa or
+   JazzCash).
 2. Set the provider's variables (see `.env.example`). Server-only, never `NEXT_PUBLIC_*`.
 3. In `src/lib/payments/providers/online.ts`, implement for that provider:
    - `initializePayment` – create the transaction via the provider API and return

@@ -1,29 +1,30 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { WebhookVerificationError } from "./errors";
 
-/**
- * Constant-time HMAC-SHA256 check for provider webhooks that sign the raw body.
- * Providers differ in encoding (hex/base64) and header name, so adapters pass both.
- */
-export function assertValidHmacSignature({
-  rawBody,
-  signature,
-  secret,
-  encoding = "hex"
-}: {
+type HmacCheck = {
   rawBody: string;
   signature: string | null;
   secret: string;
   encoding?: "hex" | "base64";
-}) {
-  if (!signature || !secret) throw new WebhookVerificationError();
+  algorithm?: "sha256" | "sha512";
+};
 
-  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest(encoding);
-  const received = signature.trim().replace(/^sha256=/i, "");
+/**
+ * Constant-time HMAC check for provider webhooks that sign the raw body.
+ * Providers differ in algorithm, encoding (hex/base64) and header name, so adapters pass them.
+ */
+export function isValidHmacSignature({ rawBody, signature, secret, encoding = "hex", algorithm = "sha256" }: HmacCheck) {
+  if (!signature || !secret) return false;
+
+  const expected = createHmac(algorithm, secret).update(rawBody, "utf8").digest(encoding);
+  let received = signature.trim().replace(/^sha(256|512)=/i, "");
+  if (encoding === "hex") received = received.toLowerCase();
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(received, "utf8");
 
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    throw new WebhookVerificationError();
-  }
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function assertValidHmacSignature(check: HmacCheck) {
+  if (!isValidHmacSignature(check)) throw new WebhookVerificationError();
 }

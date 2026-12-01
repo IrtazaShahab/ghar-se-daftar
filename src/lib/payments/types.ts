@@ -20,6 +20,12 @@ export interface PaymentProvider {
   /** Start a payment: returns where to send the customer (online) or nothing (offline). */
   initializePayment(input: InitializePaymentInput): Promise<InitializePaymentResult>;
 
+  /**
+   * Optional: send the customer back to an attempt that is still open on the
+   * provider's side (same transaction, so it can only ever be paid once).
+   */
+  resumePayment?(input: ResumePaymentInput): Promise<InitializePaymentResult>;
+
   /** Ask the provider for the authoritative state of a transaction. */
   verifyPayment(input: VerifyPaymentInput): Promise<VerifiedPayment>;
 
@@ -30,7 +36,8 @@ export interface PaymentProvider {
 }
 
 export type ProviderStatus =
-  | { state: "ready" }
+  /** `note` qualifies a ready provider, e.g. "sandbox: test payments only". */
+  | { state: "ready"; note?: string }
   /** The adapter exists but merchant credentials are not set. */
   | { state: "configuration_required"; missingEnv: string[]; note: string }
   /** Credentials may be set, but the provider API integration has not been built yet. */
@@ -44,8 +51,17 @@ export type InitializePaymentInput = {
   customer: { name: string; email: string; phone: string };
   /** Absolute URL the provider redirects the browser back to (display only, not proof). */
   returnUrl: string;
+  /** Absolute URL for a customer who cancels on the provider's page (display only, not proof). */
+  cancelUrl?: string;
   /** Absolute URL for server-to-server notifications. */
   webhookUrl: string;
+};
+
+export type ResumePaymentInput = {
+  providerReference: string;
+  orderNumber: string;
+  returnUrl: string;
+  cancelUrl: string;
 };
 
 export type InitializePaymentResult =

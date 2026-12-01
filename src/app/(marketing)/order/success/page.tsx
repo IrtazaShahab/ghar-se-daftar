@@ -3,6 +3,8 @@ import { Footer } from "@/components/marketing/landing-sections";
 import { ButtonLink } from "@/components/ui/button";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 import { DeliverySummary, OrderHeader, OrderItemsTable, Panel, PanelTitle, PaymentSummary } from "@/components/orders/order-details";
+import { ResumePaymentButton } from "@/components/orders/resume-payment-button";
+import { canCompletePaymentOnline } from "@/lib/payments/resume";
 import { redirectOperationalStaff, requireUserPage } from "@/lib/auth/guards";
 import { getCustomerOrder } from "@/lib/orders/queries";
 import { ORDER_STATUS_DESCRIPTIONS } from "@/lib/orders/status";
@@ -49,10 +51,17 @@ export default async function OrderSuccessPage({ searchParams }: { searchParams:
                             </p>
                         </div>
 
-                        {payment === "failed" ? (
+                        {payment === "failed" && order.paymentStatus !== "PAID" ? (
                             <div role="alert" className="flex items-start gap-3 rounded-[20px] border border-danger/20 bg-danger/10 p-4 text-sm font-semibold text-danger">
                                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                                Your order is saved, but the online payment couldn&rsquo;t be started. Our team will contact you to arrange payment.
+                                {canCompletePaymentOnline(order) ? (
+                                    <div>
+                                        <p>Your order is saved, but the online payment couldn&rsquo;t be started. Please try again; you won&rsquo;t be charged twice.</p>
+                                        <ResumePaymentButton orderNumber={order.orderNumber} className="mt-3" />
+                                    </div>
+                                ) : (
+                                    "Your order is saved, but the online payment couldn’t be started. Our team will contact you to arrange payment."
+                                )}
                             </div>
                         ) : null}
 

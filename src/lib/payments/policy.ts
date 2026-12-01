@@ -24,7 +24,7 @@ const METHOD_COPY: Record<PaymentMethod, { label: string; description: string }>
   EASYPAISA: { label: "Easypaisa / JazzCash", description: "Pay securely from your mobile wallet." },
   JAZZCASH: { label: "JazzCash", description: "Pay securely from your JazzCash wallet." },
   COD: { label: "Cash on Delivery", description: "Pay in cash when your meal arrives." },
-  CARD: { label: "Debit / Credit Card", description: "Visa or Mastercard via a secure payment page." },
+  CARD: { label: "Debit / Credit Card", description: "Visa or Mastercard on Safepay's secure payment page." },
   BANK_TRANSFER: { label: "Bank Transfer", description: "Transfer to our business account; we confirm on receipt." },
   INVOICE: { label: "Invoice / Monthly Billing", description: "Receive a monthly invoice for your team's meals." }
 };
@@ -53,6 +53,15 @@ function allowedMethods(context: PaymentContext): PaymentMethod[] {
 
   // Corporate plans: no COD by default.
   return ["BANK_TRANSFER", "EASYPAISA", "CARD", "INVOICE"];
+}
+
+/**
+ * Orders that may be confirmed only once their payment is PAID: prepaid order
+ * types, and every order paid online, so a kitchen never cooks an unpaid card
+ * order. Offline methods (cash on delivery, bank transfer, invoice) are unchanged.
+ */
+export function requiresVerifiedPaymentToConfirm(context: PaymentContext & { paymentMethod: PaymentMethod }) {
+  return requiresPrepayment(context) || !getProviderForMethod(context.paymentMethod).offline;
 }
 
 export function getPaymentMethodOptions(context: PaymentContext): PaymentMethodOption[] {

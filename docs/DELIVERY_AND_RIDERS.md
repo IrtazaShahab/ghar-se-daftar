@@ -118,7 +118,7 @@ on production traffic and vice versa:
 | Key | Application restriction (Websites / HTTP referrers) | Goes in |
 | --- | --- | --- |
 | Production | `https://YOUR-DOMAIN/*` and `https://www.YOUR-DOMAIN/*` (each production domain, exactly) | Vercel → Environment Variables → **Production**: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` |
-| Development | `http://localhost:3100/*` (and `http://127.0.0.1:3100/*` if you use it) | `.env.local`: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` |
+| Development | `http://localhost:3000/*` (and `http://127.0.0.1:3000/*` if you use it) | `.env.local`: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` |
 
 - **Never** allow `https://*.vercel.app/*`: that pattern matches every site
   hosted on Vercel, not just yours. For Preview deployments either leave the

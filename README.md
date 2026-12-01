@@ -40,7 +40,10 @@ npm run db:generate
 npm run dev
 ```
 
-Open `http://localhost:3100`.
+Open `http://localhost:3000`. The dev script pins port 3000 (`next dev --port 3000`);
+if something else already uses 3000 it stops with an error instead of quietly
+moving to another port, because Safepay return links, Supabase auth redirects and
+the Google Maps key are all registered for `http://localhost:3000`.
 
 ## Database Setup
 

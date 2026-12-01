@@ -9,6 +9,9 @@ import { actionError, fromOperation, type ActionResult } from "@/lib/action-resu
 import { assignChef, recordOfflinePayment, transitionOrder } from "@/lib/orders/operations";
 import { assignRider, setDeliveryIssue } from "@/lib/delivery/operations";
 import { ALL_ORDER_STATUSES } from "@/lib/orders/status";
+import { PAYMENT_STATUS_LABELS } from "@/lib/orders/format";
+import { PaymentProviderNotReadyError } from "@/lib/payments/errors";
+import { recheckOnlinePayment, reconcileUnsettledPayments } from "@/lib/payments/reconcile";
 
 /**
  * Admin server actions. Each one re-checks the admin role on the server; the
@@ -100,6 +103,52 @@ export async function adminRecordPayment(paymentId: string, formData?: FormData)
     return fromOperation(result, "Payment recorded as received.");
   } catch (error) {
     return actionError(error, "Admin record payment");
+  }
+}
+
+/**
+ * Re-checks one online payment with its provider (Safepay) and applies the
+ * provider's answer. Nothing is marked paid by hand: the verdict comes only
+ * from the provider, through the same code path as the return URL and webhook.
+ */
+export async function adminRecheckPayment(paymentId: string): Promise<ActionResult> {
+  try {
+    const actor = await requireAdminActor();
+    if (!id.safeParse(paymentId).success) return { ok: false, error: "Invalid request." };
+    const result = await recheckOnlinePayment(paymentId);
+    if (!result.ok) return result;
+
+    await prisma.auditLog
+      .create({ data: { actorId: actor.userId, action: "PAYMENT_RECHECKED", entity: "Payment", entityId: paymentId, metadata: { from: result.previousStatus, to: result.status } } })
+      .catch(() => undefined);
+    revalidatePath("/admin", "layout");
+    const payment = await prisma.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
+    if (payment?.orderId) revalidateOrder(payment.orderId);
+
+    const label = PAYMENT_STATUS_LABELS[result.status];
+    return { ok: true, message: result.changed ? `Provider confirmed: now ${label}.` : `Checked with the provider: still ${label}.` };
+  } catch (error) {
+    if (error instanceof PaymentProviderNotReadyError) return { ok: false, error: error.message };
+    return actionError(error, "Admin recheck payment");
+  }
+}
+
+/** Re-checks every unsettled online payment from the last 7 days (up to 25 per click). */
+export async function adminReconcilePayments(): Promise<ActionResult> {
+  try {
+    const actor = await requireAdminActor();
+    const summary = await reconcileUnsettledPayments({ minIdleMs: 0, limit: 25, timeBudgetMs: 45_000 });
+    await prisma.auditLog
+      .create({ data: { actorId: actor.userId, action: "PAYMENTS_RECONCILED", entity: "Payment", entityId: "batch", metadata: summary } })
+      .catch(() => undefined);
+    revalidatePath("/admin", "layout");
+    if (summary.checked === 0) return { ok: true, message: "No unsettled online payments to check." };
+    return {
+      ok: true,
+      message: `Checked ${summary.checked}: ${summary.paid} paid, ${summary.failed} failed, ${summary.stillPending} still waiting${summary.errors ? `, ${summary.errors} couldn't be checked` : ""}.`
+    };
+  } catch (error) {
+    return actionError(error, "Admin reconcile payments");
   }
 }
 

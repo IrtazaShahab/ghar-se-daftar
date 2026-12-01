@@ -3,7 +3,7 @@ import { getAppUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/db/prisma";
 import { getOrderWithDetails } from "@/lib/orders/queries";
 import { formatRs, PAYMENT_METHOD_LABELS } from "@/lib/orders/format";
-import { adminNewOrderEmail, orderReceivedEmail, orderStatusEmail, paymentReceivedEmail } from "@/lib/email/templates";
+import { adminNewOrderEmail, adminRefundRequiredEmail, orderReceivedEmail, orderStatusEmail, paymentReceivedEmail } from "@/lib/email/templates";
 import { adminNotificationRecipients, createInAppNotification, sendNotificationEmail, type NotificationType } from "./service";
 
 /** Customer emails sent on these status changes. Other statuses only update tracking. */
@@ -96,6 +96,36 @@ export async function notifyVerifiedPayment(orderId: string) {
   await notifyPaymentReceived(orderId);
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
   if (order?.status === "CONFIRMED") await notifyOrderStatusChanged(orderId, "CONFIRMED");
+}
+
+/**
+ * A verified online payment landed on a cancelled order: admin feed entry and
+ * admin email, each sent once per payment. The customer isn't emailed a
+ * "payment received" for an order that no longer exists.
+ */
+export async function notifyRefundRequired(orderId: string, paymentId: string) {
+  const order = await getOrderWithDetails(orderId);
+  if (!order) return;
+
+  const adminUrl = `${getAppUrl()}/admin/orders/${order.id}`;
+  await Promise.all([
+    createInAppNotification({
+      type: "ADMIN_PAYMENT_REFUND_REQUIRED",
+      audience: "ADMIN",
+      subject: `Refund required for ${order.orderNumber}`,
+      body: `${formatRs(order.totalAmount)} was paid online after the order was cancelled. Refund it from the provider's dashboard.`,
+      dedupeKey: `payment:${paymentId}:refund-required:admin-feed`,
+      orderId: order.id
+    }),
+    sendNotificationEmail({
+      type: "ADMIN_PAYMENT_REFUND_REQUIRED",
+      audience: "ADMIN",
+      to: adminNotificationRecipients(),
+      email: adminRefundRequiredEmail(order, adminUrl),
+      dedupeKey: `payment:${paymentId}:refund-required:admin-email`,
+      orderId: order.id
+    })
+  ]);
 }
 
 export async function notifyChefAssigned(orderId: string, chefUserId: string | null, orderNumber: string) {
